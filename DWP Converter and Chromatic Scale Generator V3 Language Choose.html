@@ -1,0 +1,2490 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>Wav a DWP</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Concepto: una hoja de laboratorio de audio. Forma de onda como protagonista, marcadores en ámbar, notas en monoespaciada. */
+:root {
+  --bg: #edf0f3; --surface: #ffffff; --ink: #141a21; --muted: #55606d; --line: #d3dae2;
+  --accent: #0a6c88; --accent-ink: #ffffff; --accent-soft: #dcecf1;
+  --mark: #b9520a; --wave: #0a6c88; --ok: #1d7448; --err: #b3261e; --field: #f7f9fb;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1116; --surface: #151b23; --ink: #e8ecf1; --muted: #9ba6b3; --line: #2a323d;
+    --accent: #5cc4de; --accent-ink: #06222b; --accent-soft: #17303a;
+    --mark: #f0a35c; --wave: #5cc4de; --ok: #62c78f; --err: #ff8a80; --field: #0f141b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1116; --surface: #151b23; --ink: #e8ecf1; --muted: #9ba6b3; --line: #2a323d;
+  --accent: #5cc4de; --accent-ink: #06222b; --accent-soft: #17303a;
+  --mark: #f0a35c; --wave: #5cc4de; --ok: #62c78f; --err: #ff8a80; --field: #0f141b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 16px/1.5 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font: 700 2rem/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font: 600 0.78rem/1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 52ch; margin-top: 10px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.step-head { display: flex; align-items: baseline; gap: 10px; }
+.step-n { font: 500 0.8rem var(--font-mono); color: var(--accent); }
+button, .btn {
+  font: 600 1rem/1 var(--font-body); min-height: 48px; padding: 0 20px; border-radius: 8px; border: 1px solid transparent;
+  background: var(--accent); color: var(--accent-ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+}
+button.secondary, .btn.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, .btn:focus-within, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.btn { position: relative; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 0.82rem var(--font-mono); color: var(--muted); }
+.facts b { color: var(--ink); font-weight: 500; }
+.fname { font-weight: 600; overflow-wrap: anywhere; }
+.scope { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--field); overflow: hidden; }
+.scope canvas { display: block; width: 100%; height: 136px; }
+.badge { position: absolute; right: 8px; bottom: 8px; font: 600 0.68rem var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; background: var(--accent-soft); color: var(--accent); padding: 3px 8px; border-radius: 99px; }
+.badge[hidden] { display: none; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+.regions { list-style: none; margin: 0; padding: 0; max-height: 15.5rem; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.regions li, .regions-head { display: grid; grid-template-columns: 4.6rem 1fr 1fr 2.4rem; gap: 8px; padding: 8px 12px; align-items: center; }
+.regions li + li { border-top: 1px solid var(--line); }
+.regions-head { font: 600 0.7rem var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 12px 6px; }
+.note { font: 500 0.85rem var(--font-mono); color: var(--mark); }
+.t { font: 500 0.82rem var(--font-mono); color: var(--ink); }
+label.lbl { font-weight: 600; font-size: 0.95rem; }
+select { width: 100%; min-height: 48px; padding: 0 12px; font: 500 1rem var(--font-body); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type=text] { width: 100%; min-height: 48px; padding: 0 14px; font: 500 1rem var(--font-body); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+code { font: 500 0.82rem var(--font-mono); background: var(--accent-soft); color: var(--ink); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+.msg { font-size: 0.92rem; min-height: 1.4em; }
+.msg.err { color: var(--err); font-weight: 500; }
+.msg.warn { color: var(--mark); }
+.result { border-top: 1px dashed var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.result[hidden] { display: none; }
+.ok { color: var(--ok); font-weight: 600; overflow-wrap: anywhere; }
+progress { width: 100%; height: 6px; accent-color: var(--accent); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0 18px; }
+summary { cursor: pointer; font-weight: 600; min-height: 48px; display: flex; align-items: center; }
+details p { padding-bottom: 16px; color: var(--muted); font-size: 0.92rem; }
+.check { display: flex; gap: 12px; align-items: flex-start; font-size: 0.92rem; min-height: 44px; cursor: pointer; }
+.check[hidden] { display: none; }
+.check input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.scope canvas { touch-action: pan-y; cursor: crosshair; }
+.regions .x { min-height: 36px; min-width: 36px; padding: 0; font-size: 1.1rem; background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.mk { padding: 0 14px; }
+.mk-body { display: flex; flex-direction: column; gap: 14px; padding-bottom: 16px; }
+.mk-body .grp { display: flex; flex-direction: column; gap: 8px; }
+.mk-body .row > * { flex: 1 1 8rem; }
+input[type=number] { width: 100%; min-height: 48px; padding: 0 12px; font: 500 1rem var(--font-body); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+.mk-body p { padding: 0; }
+.gen { padding: 0 18px; }
+.gen > summary { font-weight: 600; }
+.gen-body { display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px; }
+.gen-body .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gen-body .two > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gen-body label.lbl { font-size: 0.9rem; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+details.sub { border-radius: 8px; padding: 0 12px; background: var(--field); }
+details.sub[open] { padding-bottom: 8px; }
+details.sub > summary { min-height: 44px; font-weight: 500; font-size: 0.95rem; }
+.glist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; max-height: 12rem; overflow-y: auto; }
+.glist:empty { display: none; }
+.glist li { display: grid; grid-template-columns: 1fr auto 2.4rem; gap: 8px; align-items: center; padding: 6px 6px 6px 12px; }
+.glist li + li { border-top: 1px solid var(--line); }
+.glist .nm { font: 500 0.85rem var(--font-mono); overflow-wrap: anywhere; }
+.glist .x { min-height: 36px; min-width: 36px; padding: 0; font-size: 1.1rem; background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { min-height: 40px; padding: 0 14px; font-size: 0.9rem; font-weight: 500; border-radius: 20px; background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.langbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px; }
+.langlbl { font-size: 0.8rem; color: var(--muted); }
+.langbar select { width: auto; min-height: 40px; }
+.foot { font-size: 0.8rem; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { button { transition: filter .12s; } button:hover:not(:disabled) { filter: brightness(1.08); } }
+</style>
+
+<main class="wrap">
+  <header>
+    <div class="langbar"><label for="lang" class="langlbl">Idioma</label><select id="lang"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="ja">日本語</option></select></div>
+    <h1>Wav a DWP</h1>
+    <p class="lead">Convertí un audio (.wav con markers de Slicex, o .mp3, .ogg, .m4a, .flac…) en un programa de DirectWave (.dwp), sin abrir FL Studio. El archivo se procesa en este dispositivo y no se sube a ningún servidor.</p>
+  </header>
+
+  <details class="card gen" id="gen">
+    <summary>Opcional · Generar una escala cromática</summary>
+    <div class="gen-body">
+      <p class="caption">Subí tus samples y se arma un solo audio con cada nota afinada y un marker por nota. Después lo pasás directo al convertidor.</p>
+      <div class="row"><label class="btn secondary">Elegir samples<input id="gFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac" multiple></label><button class="secondary" id="gExample" type="button">Probar con un ejemplo</button></div>
+      <ul class="glist" id="gList" aria-label="Samples"></ul>
+      <p class="caption">Por defecto se usan en orden por nombre y se repiten en ciclo.</p>
+      <div class="grp" id="gOrdBox" hidden>
+        <label class="lbl" for="gOrder">Orden de los samples</label>
+        <div class="row"><select id="gOrder"><option value="seq" selected>En orden: 1, 2, 3…</option><option value="random">Aleatorio</option><option value="pingpong">Ida y vuelta: 1, 2, 3, 2, 1…</option><option value="custom">Personalizado</option></select><button class="chip" id="gReroll" type="button" hidden>Mezclar de nuevo</button></div>
+        <input id="gCustom" type="text" inputmode="numeric" placeholder="Ej: 1, 3, 2, 2, 5, 4" hidden aria-label="Orden personalizado de samples">
+        <p class="caption" id="gOrdPrev"></p>
+      </div>
+      <div class="two">
+        <div><label class="lbl" for="gNote">Nota inicial</label><select id="gNote"></select></div>
+        <div><label class="lbl" for="gOct">Octava inicial</label><select id="gOct"></select></div>
+      </div>
+      <div>
+        <label class="lbl" for="gRange">Cantidad de notas (semitonos)</label>
+        <input id="gRange" type="number" min="1" max="120" step="1" value="60" inputmode="numeric">
+        <div class="chips" id="gChips" role="group" aria-label="Rangos rápidos"></div>
+        <p class="caption" id="gInfo"></p>
+      </div>
+      <details class="sub"><summary>Opciones</summary>
+        <label class="check"><input id="gPitched" type="checkbox" checked><span>Afinar cada nota al tono exacto. Sin esto se repite el sample sin cambios.</span></label>
+        <label class="check"><input id="gClean" type="checkbox" checked><span>Limpiar cada sample: quita el offset y recorta en cruces por cero para evitar el chasquido inicial.</span></label>
+        <label class="check"><input id="gLoud" type="checkbox" checked><span>Igualar el volumen de cada nota con el del sample original.</span></label>
+        <div>
+          <label class="lbl" for="gKeep">Entonación del sample: <span id="gKeepV">0</span>%</label>
+          <input id="gKeep" type="range" min="0" max="100" step="10" value="0">
+          <p class="caption">0 % = cada nota queda con el tono totalmente fijo. Más alto = la nota conserva cómo sube y baja la voz original, centrada en el tono de la nota.</p>
+        </div>
+        <div>
+          <label class="lbl" for="gMethod">Cómo afinar</label>
+          <select id="gMethod"><option value="auto" selected>Automático (según el sample)</option><option value="natural">Fiel al original (voces ásperas)</option><option value="psola">Tono exacto, misma duración</option></select>
+          <p class="caption">Todos mantienen la duración. «Fiel al original» conserva la aspereza de la voz; «Tono exacto» la deja más limpia y estable.</p>
+        </div>
+        <div class="two">
+          <div><label class="lbl" for="gGap">Pausa entre notas (s)</label><input id="gGap" type="number" min="0" max="5" step="0.05" value="0.2" inputmode="decimal"></div>
+          <div><label class="lbl" for="gFade">Fade por nota (ms)</label><input id="gFade" type="number" min="0" max="50" step="1" value="0" inputmode="numeric"></div>
+        </div>
+      </details>
+      <div class="row"><button id="gGo" type="button" disabled>Generar escala</button></div>
+      <progress id="gProg" max="1" value="0" hidden></progress>
+      <p class="msg" id="gMsg" role="status" aria-live="polite"></p>
+      <div class="result" id="gResult" hidden>
+        <p class="ok" id="gOk"></p>
+        <div class="row"><button id="gUse" type="button">Usar en el convertidor</button><button class="secondary" id="gSave" type="button">Descargar .wav</button></div>
+        <p class="caption" id="gNote2"></p>
+      </div>
+    </div>
+  </details>
+
+  <section class="card" aria-labelledby="h-file">
+    <div class="step-head"><span class="step-n">1</span><h2 id="h-file">Archivo</h2></div>
+    <div class="row">
+      <label class="btn" id="pick">Elegir archivo de audio<input id="file" type="file" accept="audio/*,video/mp4,.wav,.mp3,.ogg,.oga,.opus,.m4a,.aac,.flac,.aif,.aiff,.wma,.mp4,.webm,.caf"></label>
+    </div>
+    <div id="info" class="facts" hidden></div>
+    <div class="scope"><canvas id="scope" role="img" aria-label="Forma de onda con los markers"></canvas><span class="badge" id="demoBadge">Ejemplo</span></div>
+    <p class="caption" id="scopeCap">Así se ve un archivo con 3 markers: cada marker abre una región y cada región queda en una nota.</p>
+    <div>
+      <div class="regions-head"><span>Nota</span><span>Desde</span><span>Duración</span><span></span></div>
+      <ul class="regions" id="regions" aria-label="Regiones"></ul>
+    </div>
+    <details class="mk" id="mk">
+      <summary>Markers: agregar o cambiar</summary>
+      <div class="mk-body">
+        <p class="caption">Tocá la forma de onda para poner un marker; tocá uno existente para quitarlo. O usá las opciones automáticas.</p>
+        <div class="grp">
+          <label class="lbl" for="mkSens">Detectar sonidos</label>
+          <div class="row"><select id="mkSens"><option value="hi">Sensible (sonidos suaves)</option><option value="mid" selected>Normal</option><option value="lo">Poco sensible (solo golpes fuertes)</option></select><button class="secondary" id="mkDetect" disabled>Detectar</button></div>
+        </div>
+        <div class="grp">
+          <label class="lbl" for="mkN">Dividir en partes iguales</label>
+          <div class="row"><input id="mkN" type="number" min="2" max="128" value="16" inputmode="numeric"><button class="secondary" id="mkEqual" disabled>Dividir</button></div>
+        </div>
+        <div class="grp">
+          <label class="lbl" for="mkMs">Mover todos los markers (milisegundos)</label>
+          <div class="row"><button class="secondary" id="mkBack" disabled aria-label="Mover antes">◀ Antes</button><input id="mkMs" type="number" min="1" max="2000" value="35" inputmode="numeric"><button class="secondary" id="mkFwd" disabled aria-label="Mover después">Después ▶</button></div>
+        </div>
+        <div class="row"><button class="secondary" id="mkClear" disabled>Quitar todos</button><button class="secondary" id="mkRestore" disabled>Restaurar los del archivo</button></div>
+      </div>
+    </details>
+    <label class="check" id="introRow" hidden><input type="checkbox" id="intro"><span id="introText"></span></label>
+  </section>
+
+  <section class="card" aria-labelledby="h-name">
+    <div class="step-head"><span class="step-n">2</span><h2 id="h-name">Nombre del programa</h2></div>
+    <label class="lbl" for="pname">Nombre</label>
+    <input id="pname" type="text" maxlength="40" value="" placeholder="Mi programa" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="caption" id="nameHint">Las regiones se llaman <code>NOMBRE_C5_127</code>, <code>NOMBRE_C#5_127</code>…</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-make">
+    <div class="step-head"><span class="step-n">3</span><h2 id="h-make">Crear</h2></div>
+    <label class="lbl" for="quality">Calidad del audio</label>
+    <select id="quality">
+      <option value="hi">Alta · loops a 32 bit, como FL (pesa el doble)</option>
+      <option value="std" selected>Estándar · 16 bit, frecuencia original</option>
+      <option value="lo">Liviana · mitad de la frecuencia de muestreo</option>
+      <option value="min">Mínima · cuarta parte de la frecuencia</option>
+    </select>
+    <p class="caption" id="sizeEst">Elegí un archivo para ver el tamaño estimado.</p>
+    <label class="check"><input type="checkbox" id="optTrim" checked><span>Recortar silencios: conservar solo el primer sonido de cada región, como hace FL Studio.</span></label>
+    <label class="check"><input type="checkbox" id="optLoop" checked><span>Crear loop automático con crossfade en los sonidos que se sostienen.</span></label>
+    <p class="caption">Los sonidos que decaen o duran menos de 0,3 s quedan sin loop.</p>
+    <div class="row"><button id="make" disabled>Crear .dwp</button></div>
+    <progress id="prog" max="1" value="0" hidden></progress>
+    <p class="msg" id="msg" role="status" aria-live="polite">Elegí un archivo para empezar.</p>
+    <div class="result" id="result" hidden>
+      <p class="ok" id="okline"></p>
+      <div class="row"><button id="save">Descargar .dwp</button></div>
+      <p class="caption" id="saveNote"></p>
+    </div>
+  </section>
+
+  <details>
+    <summary>Cómo se asignan las notas</summary>
+    <p>El primer marker queda en C5 (nota 60) y cada marker siguiente sube un semitono. La primera región también cubre las teclas más graves y la última las más agudas. Con más de 68 markers, la primera nota baja para que la última quede en la tecla 127; el máximo es 128. El audio anterior al primer marker se ignora, salvo que marques la opción para incluirlo. Cada región se guarda normalizada. La calidad Estándar usa 16 bit y la frecuencia original, como FL Studio. Alta guarda los loops a 32 bit, con el doble de peso. Liviana y Mínima bajan la frecuencia de muestreo a la mitad o a un cuarto: pesan menos pero pierden agudos. El loop automático busca un largo que sea un múltiplo del período del sonido y mezcla el final con el material anterior al inicio del loop, con el mismo tipo de crossfade que genera DirectWave.</p>
+  </details>
+  <p class="foot">Hecho a partir de archivos de Slicex y de programas guardados por DirectWave. Probado con 3 y 15 regiones a 44,1 kHz.</p>
+</main>
+
+<script id="dsp-src" type="text/plain">// Motor DSP del generador de escala cromática (JavaScript puro, sin dependencias).
+// Reemplaza a Praat/parselmouth: detección de pitch + PSOLA a pitch absoluto.
+const ChromDSP = (function () {
+  const SR = 48000;
+  const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+  // ---------- Limpieza de cada sample (se hace UNA vez por sample) ----------
+  function cleanSample(x, sr) {
+    const n = x.length;
+    let mean = 0;
+    for (let i = 0; i < n; i++) mean += x[i];
+    mean /= Math.max(1, n);
+    const v = new Float32Array(n);
+    for (let i = 0; i < n; i++) v[i] = x[i] - mean;
+
+    const win = Math.min(Math.floor(sr * 0.02), n - 1);
+    let start = 0;
+    for (let i = 0; i < win - 1; i++) {
+      if ((v[i] < 0) !== (v[i + 1] < 0)) { start = i + 1; break; }
+    }
+    let end = n;
+    for (let i = n - 2; i >= n - win; i--) {
+      if ((v[i] < 0) !== (v[i + 1] < 0)) { end = i + 1; break; }
+    }
+    if (end - start > 16) return v.slice(start, end);
+    return v;
+  }
+
+  // ---------- Detección de pitch (autocorrelación normalizada) ----------
+  // Reduce la frecuencia de muestreo con un filtro pasabajos FIR (sinc con ventana Hann, corte 3 kHz).
+  // Un promedio simple deja pasar agudos que se pliegan y rompen la periodicidad, y el detector
+  // termina eligiendo el doble del período real (una octava abajo).
+  function downsample(x, f, sr) {
+    const n = Math.floor(x.length / f);
+    const y = new Float32Array(n);
+    if (f <= 1) { y.set(x.subarray(0, n)); return y; }
+    const fc = Math.min(3000, 0.4 * sr / f) / sr; // corte normalizado
+    const half = 20 * f;
+    const h = new Float64Array(2 * half + 1);
+    let sum = 0;
+    for (let k = -half; k <= half; k++) {
+      const s = k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k);
+      const w = 0.5 * (1 + Math.cos(Math.PI * k / (half + 1)));
+      h[k + half] = s * w; sum += s * w;
+    }
+    for (let k = 0; k < h.length; k++) h[k] /= sum;
+    const len = x.length;
+    for (let i = 0; i < n; i++) {
+      const c = i * f + (f >> 1);
+      let acc = 0;
+      const k0 = Math.max(-half, -c), k1 = Math.min(half, len - 1 - c);
+      for (let k = k0; k <= k1; k++) acc += h[k + half] * x[c + k];
+      y[i] = acc;
+    }
+    return y;
+  }
+
+  // Detector de tono con varios candidatos por cuadro y recorrido óptimo en el tiempo (estilo Boersma/Praat).
+  // Elegir cada cuadro por separado se confunde con voces: salta de octava y se pierde. Acá se arma el
+  // recorrido completo y se penalizan los saltos de octava y los cambios entre con tono y sin tono.
+  // Limpieza del recorrido de tono: en voces que cambian mucho el detector a veces salta a la mitad o a un
+  // valor intermedio durante unos milisegundos, o deja huecos sin tono en medio de una vocal. Un tramo corto
+  // que contradice a sus dos vecinos se reemplaza por la interpolación entre ellos, y los huecos chicos se rellenan.
+  function fixTrack(f0, conf) {
+    const n = f0.length, lg = (f) => Math.log2(f);
+    const segs = [];
+    let i = 0;
+    while (i < n) {
+      if (f0[i] > 0) {
+        let j = i;
+        while (j + 1 < n && f0[j + 1] > 0 && Math.abs(lg(f0[j + 1]) - lg(f0[j])) < 1.5 / 12) j++;
+        segs.push([i, j]);
+        i = j + 1;
+      } else i++;
+    }
+    for (let k = 1; k + 1 < segs.length; k++) {
+      const [a, b] = segs[k], [pa, pb] = segs[k - 1], [na, nb] = segs[k + 1];
+      if (b - a + 1 > 16 || a - pb > 4 || na - b > 4) continue;
+      const L = lg(f0[pb]), R = lg(f0[na]), M = lg(f0[Math.round((a + b) / 2)]);
+      if (Math.abs(L - R) > 3 / 12) continue;
+      if (Math.abs(M - (L + R) / 2) < 4 / 12) continue;
+      for (let q = a; q <= b; q++) { const u = (q - a + 1) / (b - a + 2); f0[q] = Math.pow(2, L + (R - L) * u); }
+    }
+    i = 0;
+    while (i < n) {
+      if (f0[i] === 0 && i > 0 && f0[i - 1] > 0) {
+        let j = i;
+        while (j < n && f0[j] === 0) j++;
+        if (j < n && j - i <= 6 && Math.abs(lg(f0[j]) - lg(f0[i - 1])) < 3 / 12) {
+          const L = lg(f0[i - 1]), R = lg(f0[j]);
+          for (let q = i; q < j; q++) { f0[q] = Math.pow(2, L + (R - L) * (q - i + 1) / (j - i + 1)); conf[q] = 0.5; }
+        }
+        i = j;
+      } else i++;
+    }
+  }
+
+  function detectPitch(x, sr, o) {
+    o = Object.assign({ fmin: 60, fmax: 1000, hop: 0.005, voicingThr: 0.45, silenceThr: 0.03,
+      octaveCost: 0.01, octaveJumpCost: 0.35, vuCost: 0.14, maxCand: 6 }, o || {});
+    const f = Math.max(1, Math.round(sr / 16000));
+    const sr2 = sr / f;
+    const y = downsample(x, f, sr);
+    const minLag = Math.max(2, Math.floor(sr2 / o.fmax));
+    const maxLag = Math.ceil(sr2 / o.fmin);
+    const W = (Math.round(3 / o.fmin * sr2) | 1), half = W >> 1;
+    const win = new Float64Array(W);
+    for (let n = 0; n < W; n++) win[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * (n + 0.5) / W);
+    const rw = new Float64Array(maxLag + 3);
+    for (let t = 0; t < rw.length; t++) { let s = 0; for (let n = 0; n + t < W; n++) s += win[n] * win[n + t]; rw[t] = s; }
+    const hopS = Math.max(1, Math.round(o.hop * sr2));
+    const nF = Math.floor(y.length / hopS) + 1;
+    let gPeak = 0;
+    for (let i = 0; i < y.length; i++) { const a = Math.abs(y[i]); if (a > gPeak) gPeak = a; }
+    const seg = new Float64Array(W), r = new Float64Array(maxLag + 3);
+    const cands = [], en = new Float64Array(nF), tsc = 0.01 / o.hop;
+    for (let fi = 0; fi < nF; fi++) {
+      const c = fi * hopS;
+      let ry0 = 0, lp = 0;
+      for (let n = 0; n < W; n++) {
+        const j = c - half + n, v = j >= 0 && j < y.length ? y[j] : 0;
+        if (Math.abs(v) > lp) lp = Math.abs(v);
+        seg[n] = v * win[n]; ry0 += seg[n] * seg[n];
+      }
+      en[fi] = ry0 / W;
+      const list = [];
+      if (ry0 > 1e-14) {
+        for (let t = minLag - 1; t <= maxLag + 1; t++) {
+          let s = 0;
+          for (let n = 0; n + t < W; n++) s += seg[n] * seg[n + t];
+          r[t] = (s / ry0) / (rw[t] / rw[0]);
+        }
+        for (let t = minLag; t <= maxLag; t++) {
+          if (r[t] > r[t - 1] && r[t] >= r[t + 1] && r[t] > 0.1) {
+            const den = r[t - 1] - 2 * r[t] + r[t + 1], off = den < 0 ? 0.5 * (r[t - 1] - r[t + 1]) / den : 0;
+            const lag = t + off, R = Math.min(1, r[t] - 0.25 * (r[t - 1] - r[t + 1]) * off), fr = sr2 / lag;
+            list.push({ f: fr, R: R, s: R + o.octaveCost * Math.log2(fr / o.fmin) });
+          }
+        }
+        list.sort((a, b) => b.s - a.s);
+        list.length = Math.min(list.length, o.maxCand);
+      }
+      const uvs = o.voicingThr + Math.max(0, 2 - (lp / (gPeak + 1e-12)) / (o.silenceThr / (1 + o.voicingThr)));
+      list.push({ f: 0, R: 0, s: uvs });
+      cands.push(list);
+    }
+    const score = [], back = [];
+    for (let fi = 0; fi < nF; fi++) {
+      const L = cands[fi];
+      score.push(new Float64Array(L.length)); back.push(new Int32Array(L.length));
+      for (let b = 0; b < L.length; b++) {
+        if (fi === 0) { score[fi][b] = L[b].s; continue; }
+        let best = -1e18, bi = 0;
+        const P = cands[fi - 1];
+        for (let a = 0; a < P.length; a++) {
+          const fa = P[a].f, fb = L[b].f;
+          let cost;
+          if (fa > 0 && fb > 0) cost = o.octaveJumpCost * tsc * Math.abs(Math.log2(fa / fb));
+          else if (fa > 0 || fb > 0) cost = o.vuCost * tsc; else cost = 0;
+          const v = score[fi - 1][a] - cost;
+          if (v > best) { best = v; bi = a; }
+        }
+        score[fi][b] = best + L[b].s; back[fi][b] = bi;
+      }
+    }
+    let bi = 0;
+    const last = score[nF - 1];
+    for (let b = 1; b < last.length; b++) if (last[b] > last[bi]) bi = b;
+    const f0 = new Float32Array(nF), conf = new Float32Array(nF);
+    for (let fi = nF - 1; fi >= 0; fi--) { f0[fi] = cands[fi][bi].f; conf[fi] = cands[fi][bi].R; bi = back[fi][bi]; }
+    fixTrack(f0, conf);
+    // quitar tramos sonoros muy cortos (< 3 frames)
+    let i = 0;
+    while (i < nF) {
+      if (f0[i] > 0) {
+        let j = i;
+        while (j + 1 < nF && f0[j + 1] > 0) j++;
+        if (j - i + 1 < 3) for (let k = i; k <= j; k++) { f0[k] = 0; conf[k] = 0; }
+        i = j + 1;
+      } else i++;
+    }
+    return { hopSec: hopS / sr2, f0: f0, conf: conf, energy: en };
+  }
+
+  // ---------- Marcas de pitch (una vez por sample) ----------
+  function buildMarks(x, sr, track) {
+    const { hopSec, f0 } = track;
+    const nF = f0.length;
+    const marks = [];
+    const Tu = Math.round(0.006 * sr);
+    const trueF = (pos) => { const src = track.fraw || f0; const q = Math.min(nF - 1, Math.max(0, Math.round(pos / sr / hopSec))); return src[q] > 0 ? src[q] : 0; };
+    const runs = [];
+    let i = 0;
+    while (i < nF) {
+      if (f0[i] > 0) {
+        let j = i;
+        while (j + 1 < nF && f0[j + 1] > 0) j++;
+        runs.push([i, j]);
+        i = j + 1;
+      } else i++;
+    }
+
+    const argmax = (pol, a, b) => {
+      a = Math.max(0, a); b = Math.min(x.length - 1, b);
+      let bi = a, bv = -Infinity;
+      for (let k = a; k <= b; k++) { const v = pol * x[k]; if (v > bv) { bv = v; bi = k; } }
+      return bi;
+    };
+
+    let cursor = 0;
+    for (const [a, b] of runs) {
+      const periodAt = (pos) => {
+        const fp = pos / sr / hopSec;
+        let i0 = Math.min(Math.max(Math.floor(fp), a), b);
+        let i1 = Math.min(i0 + 1, b);
+        const fr = Math.min(Math.max(fp - i0, 0), 1);
+        const fa = f0[i0], fb = f0[i1];
+        const fq = fa * (1 - fr) + fb * fr;
+        return sr / fq;
+      };
+      const t0 = Math.max(0, Math.round((a * hopSec - hopSec / 2) * sr));
+      const t1 = Math.min(x.length - 1, Math.round((b * hopSec + hopSec / 2) * sr));
+      for (let p = cursor; p < t0; p += Tu) marks.push({ pos: p, T: Tu, voiced: false });
+      let mx = 0, mn = 0;
+      for (let k = t0; k <= t1; k++) { if (x[k] > mx) mx = x[k]; if (x[k] < mn) mn = x[k]; }
+      const pol = mx >= -mn ? 1 : -1;
+      let m = argmax(pol, t0, Math.min(t1, t0 + Math.round(periodAt(t0))));
+      marks.push({ pos: m, T: periodAt(m), voiced: true, fc: trueF(m) });
+      for (;;) {
+        const T = periodAt(m);
+        const lo = Math.round(m + 0.75 * T), hi = Math.round(m + 1.25 * T);
+        if (lo > t1) break;
+        const nm = argmax(pol, lo, Math.min(hi, t1));
+        if (nm <= m) break;
+        marks.push({ pos: nm, T: periodAt(nm), voiced: true, fc: trueF(nm) });
+        m = nm;
+      }
+      cursor = m + Math.max(1, Math.round(periodAt(m)));
+    }
+    for (let p = cursor; p < x.length; p += Tu) marks.push({ pos: p, T: Tu, voiced: false });
+    return marks;
+  }
+
+  // ---------- Alineado de marcas (una vez por sample) ----------
+  // Las marcas salen del pico más alto de cada ciclo; en sonidos con varios picos parecidos (voz,
+  // cuerdas) ese pico salta de uno a otro y cae entre muestras. Al repetir granos eso cambia la fase
+  // al ritmo del tono original y se oye como una interferencia áspera. Acá cada marca se alinea con
+  // la anterior por correlación, con precisión de fracción de muestra.
+  function hermiteAt(x, p) {
+    const n = x.length, i = Math.floor(p), f = p - i;
+    const g = (j) => x[j < 0 ? 0 : (j > n - 1 ? n - 1 : j)];
+    const a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2);
+    return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - e + f * (3 * (b - c) + e - a)));
+  }
+  function alignMarks(x, marks, searchFrac) {
+    const n = x.length, sf = searchFrac || 0.45;
+    const out = marks.map((m) => Object.assign({}, m));
+    let prev = -1;
+    for (let j = 0; j < out.length; j++) {
+      const m = out[j];
+      if (!m.voiced) { prev = -1; continue; }
+      if (prev < 0) { prev = j; continue; }
+      const half = Math.max(4, Math.round(m.T));
+      const R = Math.max(1, Math.round(m.T * sf));
+      const p = out[prev].pos, c0 = Math.round(m.pos);
+      const L = 2 * half + 1;
+      const ref = new Float64Array(L), w = new Float64Array(L);
+      let er = 0;
+      for (let k = -half; k <= half; k++) {
+        const ww = 0.5 * (1 + Math.cos(Math.PI * k / (half + 1)));
+        w[k + half] = ww; ref[k + half] = hermiteAt(x, p + k) * ww; er += ref[k + half] * ref[k + half];
+      }
+      const cs = new Float64Array(2 * R + 1).fill(-2);
+      let bi = -1, bv = -2;
+      for (let d = -R; d <= R; d++) {
+        const c = c0 + d;
+        if (c - half < 0 || c + half > n - 1) continue;
+        let dot = 0, e2 = 0;
+        for (let k = -half; k <= half; k++) {
+          const v = x[c + k] * w[k + half];
+          dot += ref[k + half] * v; e2 += v * v;
+        }
+        const r = dot / Math.sqrt(er * e2 + 1e-18);
+        cs[d + R] = r;
+        if (r > bv) { bv = r; bi = d + R; }
+      }
+      if (bi < 0) { prev = j; continue; }
+      let frac = 0;
+      if (bi > 0 && bi < cs.length - 1 && cs[bi - 1] > -2 && cs[bi + 1] > -2) {
+        const a = cs[bi - 1], b = cs[bi], c = cs[bi + 1], den = a - 2 * b + c;
+        if (den < 0) frac = Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den));
+      }
+      m.pos = c0 + (bi - R) + frac;
+      prev = j;
+    }
+    return out;
+  }
+
+  // ---------- PSOLA a pitch absoluto, misma duración ----------
+  function psolaToPitch(x, sr, marks, targetF0, matchLoudness, blend, keep) {
+    if (blend === undefined) blend = true;
+    keep = keep || 0;
+    const n = x.length;
+    const out = new Float32Array(n);
+    const w = new Float32Array(n);
+    const P0 = sr / targetF0;
+    if (marks.length === 0) return x.slice();
+    // Entonación natural: la nota sigue la curva de tono del sample (sube y baja igual que el original),
+    // centrada en el tono pedido. keep = 0 deja el tono totalmente plano; 1 conserva todo el movimiento.
+    const ratio = new Float32Array(marks.length).fill(1);
+    if (keep > 0) {
+      const lg = [];
+      for (const m of marks) lg.push(m.voiced ? Math.log2(m.fc > 0 ? m.fc : sr / m.T) : NaN);
+      const vs = lg.filter((v) => v === v).sort((a, b) => a - b);
+      if (vs.length > 4) {
+        const ref = vs[vs.length >> 1];
+        for (let i = 0; i < marks.length; i++) {
+          let acc = 0, c = 0;
+          for (let j = Math.max(0, i - 6); j <= Math.min(marks.length - 1, i + 6); j++) if (lg[j] === lg[j]) { acc += lg[j]; c++; }
+          if (c) ratio[i] = Math.pow(2, keep * (acc / c - ref));
+        }
+      }
+    }
+    let P = P0;
+    // Medio ancho del grano. Al subir mucho el tono se limita a 1.5 períodos de salida:
+    // con granos más largos se mezclan decenas de copias y la nota pierde periodicidad.
+    const halfFor = (T, voiced) => {
+      let h = T;
+      if (voiced) h = Math.min(h, 1.5 * P);
+      return Math.max(2, h);
+    };
+    const halfOf = (m) => halfFor(m.T, m.voiced);
+    // Interpolación cúbica (Hermite) para colocar cada grano en una posición fraccionaria exacta
+    const at = (p) => {
+      const i = Math.floor(p), f = p - i;
+      const a = x[Math.max(0, Math.min(n - 1, i - 1))], b = x[Math.max(0, Math.min(n - 1, i))];
+      const c = x[Math.max(0, Math.min(n - 1, i + 1))], e = x[Math.max(0, Math.min(n - 1, i + 2))];
+      return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - e + f * (3 * (b - c) + e - a)));
+    };
+    let t = Math.max(marks[0].pos, halfOf(marks[0]));
+    let mi = 0;
+    while (t < n) {
+      while (mi + 1 < marks.length && Math.abs(marks[mi + 1].pos - t) <= Math.abs(marks[mi].pos - t)) mi++;
+      const m = marks[mi];
+      P = P0 / ratio[mi];
+      // Mezcla con el ciclo vecino más cercano: en vez de saltar de golpe de un ciclo del original al
+      // siguiente, el grano pasa de uno a otro de forma gradual (0 en la marca, 0.5 a mitad de camino).
+      let m2 = null, alpha = 0;
+      if (blend && m.voiced) {
+        const j = t >= m.pos ? mi + 1 : mi - 1;
+        if (j >= 0 && j < marks.length && marks[j].voiced && marks[j].pos !== m.pos) {
+          m2 = marks[j];
+          alpha = Math.min(1, Math.max(0, (t - m.pos) / (m2.pos - m.pos)));
+        }
+      }
+      const half = m2 ? halfFor(m.T * (1 - alpha) + m2.T * alpha, true) : halfOf(m);
+      if (Math.ceil(t + half) > n - 1) break; // el último grano entra completo: la cola termina en cero
+      const d0 = Math.max(0, Math.ceil(t - half)), d1 = Math.floor(t + half);
+      for (let d = d0; d <= d1; d++) {
+        const k = d - t, s = m.pos + k;
+        if (s < 0 || s > n - 1) continue;
+        const win = 0.5 * (1 + Math.cos(Math.PI * k / half));
+        let v = at(s);
+        if (m2) {
+          const s2 = m2.pos + k;
+          if (s2 >= 0 && s2 <= n - 1) v = v * (1 - alpha) + at(s2) * alpha;
+        }
+        out[d] += v * win;
+        w[d] += win;
+      }
+      t += m.voiced ? P : m.T;
+    }
+    for (let i = 0; i < n; i++) if (w[i] > 1) out[i] /= w[i];
+
+    if (matchLoudness) {
+      let ri = 0, ro = 0;
+      for (let i = 0; i < n; i++) { ri += x[i] * x[i]; ro += out[i] * out[i]; }
+      if (ro > 1e-12) {
+        let g = Math.sqrt(ri / ro);
+        g = Math.min(Math.max(g, 0.25), 16);
+        let pk = 0;
+        for (let i = 0; i < n; i++) { out[i] *= g; const a = Math.abs(out[i]); if (a > pk) pk = a; }
+        if (pk > 0.999) { const s = 0.999 / pk; for (let i = 0; i < n; i++) out[i] *= s; }
+      }
+    }
+    return out;
+  }
+
+  function applyFade(x, sr, ms) {
+    const n = x.length;
+    const fn = Math.min(Math.floor(sr * ms / 1000), n >> 1);
+    if (fn < 2) return x;
+    const y = x.slice();
+    for (let i = 0; i < fn; i++) {
+      const r = 0.5 * (1 - Math.cos(Math.PI * i / (fn - 1)));
+      y[i] *= r;
+      y[n - 1 - i] *= r;
+    }
+    return y;
+  }
+
+  // ---------- Armado de la escala completa ----------
+  // samples: Float32Array[] a 48 kHz mono. Devuelve { audio, markers }.
+  // Tramos muy agudos dentro de un sample que también tiene partes graves (un grito o falsete de 600-900 Hz
+  // en una voz de 120 Hz): si se bajan mucho de tono, un solo ciclo por grano deja apenas 10-30 % de la
+  // nota con sonido (solo pulsos sueltos). Se trabaja con grupos de 2-3 ciclos, como si el tono fuera
+  // más bajo (Praat hace algo parecido porque limita el tono máximo a 600 Hz).
+  function foldTrack(track) {
+    const v = Array.from(track.f0).filter((f) => f > 0).sort((a, b) => a - b);
+    if (v.length < 10) return track;
+    const p20 = v[Math.floor(v.length * 0.2)];
+    track.fraw = Float32Array.from(track.f0);
+    for (let i = 0; i < track.f0.length; i++) {
+      const f = track.f0[i];
+      if (f > 320 && f > 2.2 * p20) track.f0[i] = f / Math.ceil(f / 320);
+    }
+    return track;
+  }
+
+  // ---------- Modo "sampler": cambiar el tono remuestreando (conserva el carácter original) ----------
+  // Lee el sample a otra velocidad con interpolación sinc ventaneada (con filtro si sube de tono).
+  function resampleRatio(x, r) {
+    const n = x.length, m = Math.max(16, Math.floor(n / r));
+    const fc = Math.min(1, 1 / r), Hh = 16;
+    const out = new Float32Array(m);
+    for (let j = 0; j < m; j++) {
+      const t = j * r, i0 = Math.floor(t);
+      let acc = 0, wsum = 0;
+      const span = Math.ceil(Hh / fc);
+      for (let k = i0 - span + 1; k <= i0 + span; k++) {
+        const d = (t - k) * fc;
+        if (Math.abs(d) >= Hh) continue;
+        const a = Math.PI * d;
+        const sinc = Math.abs(a) < 1e-9 ? 1 : Math.sin(a) / a;
+        const w = 0.5 + 0.5 * Math.cos(Math.PI * d / Hh);
+        const c = fc * sinc * w;
+        wsum += c;
+        if (k >= 0 && k < n) acc += x[k] * c;
+      }
+      out[j] = wsum > 1e-9 ? acc / wsum : 0;
+    }
+    return out;
+  }
+
+  // Qué tan periódico es el sample (confianza mediana del detector). Voces limpias ~0.9+, voces ásperas o en coro mucho menos.
+  function periodicityScore(track) {
+    const v = [];
+    for (let i = 0; i < track.f0.length; i++) if (track.f0[i] > 0) v.push(track.conf[i]);
+    if (v.length < 5) return 0;
+    v.sort((a, b) => a - b);
+    return v[v.length >> 1];
+  }
+
+  function rootFrequency(track) {
+    const v = Array.from(track.f0).filter((f) => f > 0).sort((a, b) => a - b);
+    return v.length ? v[v.length >> 1] : 261.63;
+  }
+
+  function matchRms(y, ref) {
+    let a = 0, b = 0;
+    for (let i = 0; i < y.length; i++) a += y[i] * y[i];
+    for (let i = 0; i < ref.length; i++) b += ref[i] * ref[i];
+    if (a < 1e-12 || b < 1e-12) return y;
+    let g = Math.sqrt((b / ref.length) / (a / y.length));
+    g = Math.min(16, Math.max(0.25, g));
+    let pk = 0;
+    for (let i = 0; i < y.length; i++) pk = Math.max(pk, Math.abs(y[i]) * g);
+    if (pk > 0.999) g *= 0.999 / pk;
+    const out = new Float32Array(y.length);
+    for (let i = 0; i < y.length; i++) out[i] = y[i] * g;
+    return out;
+  }
+
+  function renderChromatic(samples, o, onProgress) {
+    o = Object.assign({
+      startNote: "C", startOctave: 2, semitoneRange: 60, gapSeconds: 0.2,
+      pitched: true, autoClean: true, fadeMs: 0, shiftMarkers: false, matchLoudness: true,
+      method: "auto", order: null, keepContour: 0, rootFreq: 0, autoThreshold: 0.88
+    }, o || {});
+    const sr = SR;
+    const noteIdx = NOTES.indexOf(o.startNote);
+    const octaveIdx = parseInt(o.startOctave, 10);
+    const startingKey = noteIdx + 12 * (octaveIdx - 2);
+    const gapN = Math.round(o.gapSeconds * sr);
+    const count = samples.length;
+
+    // Análisis único por sample
+    const prepared = samples.map((s) => (o.autoClean ? cleanSample(s, sr) : s));
+    const tracks = o.pitched ? prepared.map((s) => foldTrack(detectPitch(s, sr))) : null;
+    const modes = tracks ? tracks.map((t) => (o.method === "psola" || o.method === "natural") ? o.method
+      : (periodicityScore(t) >= o.autoThreshold ? "psola" : "natural")) : null;
+    const marks = o.pitched ? prepared.map((s, k) => { const m = buildMarks(s, sr, tracks[k]); return modes[k] === "psola" ? alignMarks(s, m) : m; }) : null;
+
+    const notes = [];
+    const markers = [];
+    let offset = 0;
+    let total = 0;
+    for (let i = 0; i < o.semitoneRange; i++) {
+      const idx = o.order && o.order.length ? (o.order[i % o.order.length] % count + count) % count : i % count;
+      let y = prepared[idx];
+      if (o.pitched) {
+        const f = 32.703 * Math.pow(2, (i + startingKey + 12) / 12);
+        // "natural": sin alinear marcas ni mezclar granos, para no volver periódica una voz áspera
+        y = psolaToPitch(y, sr, marks[idx], f, o.matchLoudness, modes[idx] === "psola", o.keepContour);
+      }
+      if (o.fadeMs > 0) y = applyFade(y, sr, o.fadeMs);
+      const shift = o.shiftMarkers ? Math.floor(sr * 0.035) : 0;
+      const ti = noteIdx + i;
+      markers.push({
+        offset: offset + shift,
+        label: NOTES[ti % 12] + (octaveIdx + Math.floor(ti / 12))
+      });
+      notes.push(y);
+      offset += y.length + gapN;
+      total += y.length + gapN;
+      if (onProgress) onProgress((i + 1) / o.semitoneRange);
+    }
+    const audio = new Float32Array(total);
+    let pos = 0;
+    for (const y of notes) { audio.set(y, pos); pos += y.length + gapN; }
+    return { audio, markers, sampleRate: sr };
+  }
+
+  // ---------- WAV 16 bit mono con marcadores (cue + labl) ----------
+  function writeWav(audio, sr, markers) {
+    const enc = new TextEncoder();
+    const chunk = (id, body) => {
+      const pad = body.length % 2;
+      const out = new Uint8Array(8 + body.length + pad);
+      const dv = new DataView(out.buffer);
+      for (let i = 0; i < 4; i++) out[i] = id.charCodeAt(i);
+      dv.setUint32(4, body.length, true);
+      out.set(body, 8);
+      return out;
+    };
+    const concat = (parts) => {
+      let len = 0;
+      for (const p of parts) len += p.length;
+      const o = new Uint8Array(len);
+      let p = 0;
+      for (const a of parts) { o.set(a, p); p += a.length; }
+      return o;
+    };
+
+    const fmt = new Uint8Array(16);
+    const fdv = new DataView(fmt.buffer);
+    fdv.setUint16(0, 1, true); fdv.setUint16(2, 1, true);
+    fdv.setUint32(4, sr, true); fdv.setUint32(8, sr * 2, true);
+    fdv.setUint16(12, 2, true); fdv.setUint16(14, 16, true);
+
+    const data = new Uint8Array(audio.length * 2);
+    const ddv = new DataView(data.buffer);
+    for (let i = 0; i < audio.length; i++) {
+      const v = Math.max(-1, Math.min(1, audio[i]));
+      ddv.setInt16(i * 2, Math.round(v * 32767), true);
+    }
+
+    const cue = new Uint8Array(4 + markers.length * 24);
+    const cdv = new DataView(cue.buffer);
+    cdv.setUint32(0, markers.length, true);
+    const labls = [enc.encode("adtl")];
+    markers.forEach((m, k) => {
+      const id = k + 1, off = Math.max(0, Math.floor(m.offset));
+      const b = 4 + k * 24;
+      cdv.setUint32(b, id, true);
+      cdv.setUint32(b + 4, off, true);
+      cue.set(enc.encode("data"), b + 8);
+      cdv.setUint32(b + 12, 0, true);
+      cdv.setUint32(b + 16, 0, true);
+      cdv.setUint32(b + 20, off, true);
+      const text = enc.encode(m.label);
+      const body = new Uint8Array(4 + text.length + 1);
+      new DataView(body.buffer).setUint32(0, id, true);
+      body.set(text, 4);
+      labls.push(chunk("labl", body));
+    });
+
+    const riffBody = concat([
+      enc.encode("WAVE"), chunk("fmt ", fmt), chunk("data", data),
+      chunk("cue ", cue), chunk("LIST", concat(labls))
+    ]);
+    const head = new Uint8Array(8);
+    head.set(enc.encode("RIFF"), 0);
+    new DataView(head.buffer).setUint32(4, riffBody.length, true);
+    return concat([head, riffBody]);
+  }
+
+  return { SR, NOTES, cleanSample, detectPitch, buildMarks, alignMarks, psolaToPitch, renderChromatic, writeWav };
+})();
+if (typeof module !== "undefined") module.exports = ChromDSP;
+</script>
+<script>
+/* Núcleo WAV (con markers) -> DirectWave .dwp. Sin dependencias. */
+const W2D = (function () {
+  'use strict';
+  const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const GUARD = 256, TAIL = 1024, FADE = 32, MAX_REGIONS = 128, BASE_NOTE = 60;
+
+  const noteName = (n) => NOTES[n % 12] + Math.floor(n / 12);
+
+  /* -------- utilidades binarias -------- */
+  function b64(s) {
+    const bin = atob(s), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function ascii(str) { const o = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) o[i] = str.charCodeAt(i) & 0x7f; return o; }
+  function chunk(tag, data) {
+    const h = new Uint8Array(12), dv = new DataView(h.buffer);
+    dv.setUint32(0, tag, true); dv.setUint32(4, data.length, true); dv.setUint32(8, 0, true);
+    const out = new Uint8Array(12 + data.length); out.set(h, 0); out.set(data, 12); return out;
+  }
+  function chunkHeader(tag, size) {
+    const h = new Uint8Array(12), dv = new DataView(h.buffer);
+    dv.setUint32(0, tag, true); dv.setUint32(4, size, true); dv.setUint32(8, 0, true); return h;
+  }
+  function concat(parts) {
+    let n = 0; for (const p of parts) n += p.length;
+    const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  }
+  function roundHalfEven(x) {
+    const f = Math.floor(x), d = x - f;
+    if (d < 0.5) return f; if (d > 0.5) return f + 1; return f % 2 === 0 ? f : f + 1;
+  }
+
+  /* -------- nombres -------- */
+  function cleanName(s) {
+    s = (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\.[A-Za-z0-9]{1,4}$/, '');
+    s = s.replace(/[^A-Za-z0-9 _-]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+    return s || 'programa';
+  }
+
+  /* -------- lectura de WAV -------- */
+  function parseWav(buf) {
+    const dv = new DataView(buf), len = buf.byteLength;
+    const tag = (o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+    if (len < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw E('No es un archivo WAV válido.');
+    let pos = 12, fmt = null, dataOff = -1, dataLen = 0, cues = [];
+    while (pos + 8 <= len) {
+      const id = tag(pos); let size = dv.getUint32(pos + 4, true); const body = pos + 8;
+      if (body + size > len) size = len - body;
+      if (id === 'fmt ' && size >= 16) {
+        let t = dv.getUint16(body, true);
+        if (t === 0xfffe && size >= 26) t = dv.getUint16(body + 24, true);
+        fmt = { tag: t, channels: dv.getUint16(body + 2, true), rate: dv.getUint32(body + 4, true), bits: dv.getUint16(body + 14, true) };
+      } else if (id === 'data') { dataOff = body; dataLen = size; }
+      else if (id === 'cue ' && size >= 4) {
+        const n = dv.getUint32(body, true);
+        for (let i = 0; i < n && 4 + (i + 1) * 24 <= size; i++) {
+          const p = body + 4 + i * 24;
+          const position = dv.getUint32(p + 4, true), sampleOffset = dv.getUint32(p + 20, true);
+          cues.push(sampleOffset || position);
+        }
+      }
+      pos = body + size + (size & 1);
+    }
+    if (!fmt || dataOff < 0) throw E('El WAV no tiene los bloques fmt y data.');
+    const ok = (fmt.tag === 1 && [8, 16, 24, 32].includes(fmt.bits)) || (fmt.tag === 3 && [32, 64].includes(fmt.bits));
+    if (!ok) throw E('Formato de audio no soportado ({0} bits, tipo {1}). Usá un WAV PCM o float.', fmt.bits, fmt.tag);
+    if (fmt.channels < 1) throw E('El WAV no tiene canales.');
+    const frameBytes = fmt.channels * fmt.bits / 8;
+    const frames = Math.floor(dataLen / frameBytes);
+    if (frames < 1) throw E('El WAV no tiene audio.');
+    const info = { buf, fmt, dataOff, frames, frameBytes };
+    const set = [...new Set(cues.filter((c) => c < frames))].sort((a, b) => a - b);
+    info.markers = set;
+    info.introFrames = set.length && set[0] > 0 ? set[0] : 0;   /* audio anterior al primer marker */
+    info.includeIntro = false;                                   /* por defecto se ignora, sin región extra */
+    info.read = makeReader(info);
+    return info;
+  }
+  /* devuelve el valor de la muestra en escala "entero de 16 bits x 2^k" (la escala exacta no importa: se normaliza) */
+  function makeReader(info) {
+    const dv = new DataView(info.buf), { tag, bits, channels } = info.fmt, bps = bits / 8;
+    return function (frame, ch) {
+      const o = info.dataOff + (frame * channels + Math.min(ch, channels - 1)) * bps;
+      if (tag === 3) return (bits === 32 ? dv.getFloat32(o, true) : dv.getFloat64(o, true)) * 32768;
+      if (bits === 16) return dv.getInt16(o, true);
+      if (bits === 24) { let v = dv.getUint8(o) | (dv.getUint8(o + 1) << 8) | (dv.getUint8(o + 2) << 16); return v >= 0x800000 ? v - 0x1000000 : v; }
+      if (bits === 32) return dv.getInt32(o, true);
+      return (dv.getUint8(o) - 128) * 256;
+    };
+  }
+
+  function E(tpl) { const a = Array.prototype.slice.call(arguments, 1), e = new Error(tpl.replace(/\{(\d+)\}/g, (m, i) => a[i])); e.tpl = tpl; e.args = a; return e; }
+
+  /* -------- plan de regiones -------- */
+  function plan(info) {
+    const m = info.markers;
+    const bounds = !m.length ? [0] : (info.includeIntro && m[0] > 0 ? [0].concat(m) : m);
+    const n = bounds.length;
+    if (n > MAX_REGIONS) throw E('Hay {0} markers; el máximo es {1} (una región por tecla).', n, MAX_REGIONS);
+    const first = n <= 128 - BASE_NOTE ? BASE_NOTE : 128 - n;
+    return bounds.map((start, k) => {
+      const end = k + 1 < n ? bounds[k + 1] : info.frames, note = first + k;
+      return { start, end, len: end - start, note, name: noteName(note), lo: k === 0 ? 0 : note, hi: k === n - 1 ? 127 : note };
+    });
+  }
+
+  /* -------- recorte de silencio -------- */
+  /* Conserva solo el primer sonido: corta en el primer silencio largo (>= 150 ms por debajo de -55 dB del pico). */
+  function trimLength(a, b, rate) {
+    const n = a.length, w = Math.max(1, Math.round(rate * 0.005));
+    const nw = Math.floor(n / w), env = new Float64Array(nw);
+    let pk = 0;
+    for (let k = 0; k < nw; k++) {
+      let m = 0; for (let i = k * w; i < (k + 1) * w; i++) { const v = Math.max(Math.abs(a[i]), Math.abs(b[i])); if (v > m) m = v; }
+      env[k] = m; if (m > pk) pk = m;
+    }
+    if (pk <= 0) return n;
+    const thr = pk * Math.pow(10, -55 / 20), minRun = Math.ceil(0.15 / 0.005);
+    let k = 0; while (k < nw && env[k] < thr) k++;             /* saltea el silencio inicial */
+    let run = 0, lastLoud = k;
+    for (; k < nw; k++) {
+      if (env[k] < thr) { run++; if (run >= minRun) return Math.min(n, (k - run + 1 + 2) * w); }
+      else { run = 0; lastLoud = k; }
+    }
+    return Math.min(n, (lastLoud + 3) * w);      /* cola silenciosa corta al final */
+  }
+
+  /* -------- loop automático con crossfade (modelo medido sobre un loop real de DirectWave) -------- */
+  const XF = [1, 0.9965, 0.986, 0.9685, 0.944, 0.912, 0.872, 0.824, 0.7685, 0.705, 0.6335, 0.556, 0.474, 0.3895, 0.305, 0.224, 0.151, 0.0875, 0.0405, 0.010, 0];
+  function xfw(t) { const p = t * 20, i = Math.min(19, Math.floor(p)), f = p - i; return XF[i] + (XF[i + 1] - XF[i]) * f; }
+  function nacorr(x, i0, j0, len) {       /* correlación normalizada entre x[i0..] y x[j0..] */
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i < len; i++) { const p = x[i0 + i], q = x[j0 + i]; ab += p * q; aa += p * p; bb += q * q; }
+    return ab / (Math.sqrt(aa * bb) + 1e-9);
+  }
+  const rmsOf = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
+  /* Devuelve {start, end, cf} o null si el sonido no sirve para loop (corto o que decae). */
+  function findLoop(x, rate) {
+    const T = x.length;
+    if (T < 0.3 * rate) return null;
+    const mid = rmsOf(x, Math.floor(T * 0.4), Math.floor(T * 0.6)), tail = rmsOf(x, Math.floor(T * 0.75), Math.floor(T * 0.95));
+    if (mid < 1 || tail < 0.5 * mid) return null;
+    /* período fundamental: autocorrelación gruesa (diezmada) y refinada */
+    const dec = 4, wl = Math.min(16384, Math.floor(T * 0.5)), w0 = Math.floor(T * 0.3);
+    const dn = Math.floor(wl / dec), d = new Float64Array(dn);
+    for (let i = 0; i < dn; i++) { let s = 0; for (let k = 0; k < dec; k++) s += x[w0 + i * dec + k]; d[i] = s; }
+    const minLag = Math.max(2, Math.ceil(rate / 2000 / dec)), maxLag = Math.min(Math.floor(dn / 2), Math.floor(rate / 30 / dec));
+    let best = -1, bestLag = 0; const nac = new Float64Array(maxLag + 2);
+    for (let lag = minLag; lag <= maxLag; lag++) { nac[lag] = nacorr(d, 0, lag, dn - lag); if (nac[lag] > best) { best = nac[lag]; bestLag = lag; } }
+    let P = 0;
+    if (best >= 0.5) {
+      for (let lag = minLag + 1; lag < maxLag; lag++) if (nac[lag] > nac[lag - 1] && nac[lag] >= nac[lag + 1] && nac[lag] >= 0.9 * best) { bestLag = lag; break; }
+      let c = bestLag * dec, bc = -2;
+      const wr = Math.min(8192, wl - 3 * dec * bestLag > 0 ? 8192 : 2048);
+      for (let L = bestLag * dec - dec * 2; L <= bestLag * dec + dec * 2; L++) { const s = nacorr(x, w0, w0 + L, Math.min(wr, wl - L)); if (s > bc) { bc = s; c = L; } }
+      P = c;
+    }
+    /* largo del loop: múltiplo entero de períodos (potencia de 2), hasta 80 % del sonido */
+    const W = Math.min(8192, Math.floor(T * 0.2));
+    let L0;
+    if (P > 0) { let k = 1; while (k * 2 * P <= 0.8 * T) k *= 2; L0 = Math.round(k * P); }
+    else L0 = Math.round(T * 0.5);
+    const span = P > 0 ? Math.ceil(P / 2) : Math.floor(T * 0.05), step = P > 0 ? 1 : 4;
+    let L = L0, bs = -2;
+    for (let c = Math.max(256, L0 - span); c <= Math.min(Math.floor(T * 0.8), L0 + span); c += step) {
+      if (T - W - c < 0) continue;
+      const s = nacorr(x, T - W, T - W - c, W); if (s > bs) { bs = s; L = c; }
+    }
+    const S = T - L, cf = Math.min(L, S - FADE);
+    if (cf < 512) return null;
+    return { start: S, end: T, cf, period: P };
+  }
+  /* mezcla el final del loop con el material previo al inicio: y[i] = a(t)*x[i] + b(t)*x[i-L] */
+  function crossfade(x, lp) {
+    const L = lp.end - lp.start, y = Float64Array.from(x), s0 = lp.end - lp.cf;
+    for (let i = s0; i < lp.end; i++) { const t = (i - s0) / (lp.cf - 1); y[i] = xfw(t) * x[i] + xfw(1 - t) * x[i - L]; }
+    return y;
+  }
+
+  /* -------- reducción de la frecuencia de muestreo (filtro pasabajos + decimación) -------- */
+  function decimate(x, f) {
+    const half = 8 * f, M = 2 * half + 1, fc = 0.45 / f, h = new Float64Array(M);
+    let sum = 0;
+    for (let k = 0; k < M; k++) {
+      const m = k - half, s = m === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * m) / (Math.PI * m);
+      const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * k / (M - 1)) + 0.08 * Math.cos(4 * Math.PI * k / (M - 1));
+      h[k] = s * w; sum += h[k];
+    }
+    for (let k = 0; k < M; k++) h[k] /= sum;
+    const n = x.length, m = Math.ceil(n / f), y = new Float64Array(m);
+    for (let j = 0; j < m; j++) {
+      let acc = 0; const c0 = j * f - half;
+      const k0 = Math.max(0, -c0), k1 = Math.min(M, n - c0);
+      for (let k = k0; k < k1; k++) acc += h[k] * x[c0 + k];
+      y[j] = acc;
+    }
+    return y;
+  }
+
+  /* tamaño máximo aproximado del .dwp (antes de recortar silencios) */
+  function estimateSize(info, opts) {
+    opts = opts || {};
+    const div = opts.rateDiv || 1, loopBytes = opts.loop && opts.loopBits === 32 ? 8 : 4;
+    let total = 3000;
+    for (const r of plan(info)) {
+      const frames = Math.ceil(r.len / div);
+      total += 1300 + (opts.loop ? frames + 2 * GUARD : frames + TAIL + 2 * GUARD) * loopBytes;
+    }
+    return total;
+  }
+
+  /* -------- construcción del .dwp -------- */
+  async function buildDwp(info, programName, tpl, onProgress, opts) {
+    opts = opts || {};
+    const prefix = b64(tpl.prefix), hdr = b64(tpl.hdr).slice(), rest = b64(tpl.rest);
+    const d503 = b64(tpl.d503), d500 = b64(tpl.d500);
+    const regs = plan(info), N = regs.length;
+    new DataView(hdr.buffer).setUint32(26, N, true);
+    const name = cleanName(programName);
+    const div = opts.rateDiv || 1, rate = info.fmt.rate / div;
+    const regionChunks = [];
+    let total = 0, loops = 0, trimmed = 0;
+    const progBytes = concat([hdr, chunk(102, ascii(name)), chunk(103, ascii('C:\\samples\\' + name + '.dwp')), rest]);
+    const parts = [prefix, null, progBytes];
+    total += progBytes.length;
+    for (let k = 0; k < N; k++) {
+      const r = regs[k];
+      const rname = name + '_' + r.name + '_127';
+      /* canales */
+      const chans = info.fmt.channels > 1 ? [0, 1] : [0, 0];
+      const same = chans[1] === chans[0];
+      let vals = [new Float64Array(r.len), same ? null : new Float64Array(r.len)];
+      for (let i = 0; i < r.len; i++) {
+        vals[0][i] = info.read(r.start + i, chans[0]);
+        if (vals[1]) vals[1][i] = info.read(r.start + i, chans[1]);
+      }
+      if (div > 1) vals = [decimate(vals[0], div), same ? null : decimate(vals[1], div)];
+      if (!vals[1]) vals[1] = vals[0];
+      /* recorte: solo el primer sonido */
+      const n1 = vals[0].length; let T = n1;
+      if (opts.trim) { T = trimLength(vals[0], vals[1], rate); if (T < n1) trimmed++; }
+      /* pico y normalización a 16 bit, sobre el audio conservado */
+      let peak = 0;
+      for (let i = 0; i < T; i++) { const aa = Math.abs(vals[0][i]); if (aa > peak) peak = aa; if (!same) { const bb = Math.abs(vals[1][i]); if (bb > peak) peak = bb; } }
+      if (peak < 1) peak = 1;
+      const g = 32767 / peak, f = Math.min(FADE, T >> 2);
+      const ramp = (i, up) => f === 1 ? (up ? 0 : 1) : (up ? (i === f - 1 ? 1 : i * (1 / (f - 1))) : (i === f - 1 ? 0 : 1 + i * (-1 / (f - 1))));
+      const xi = [new Float64Array(T), same ? null : new Float64Array(T)];
+      for (let c = 0; c < (same ? 1 : 2); c++) for (let i = 0; i < T; i++) xi[c][i] = roundHalfEven(vals[c][i] * g);
+      if (same) xi[1] = xi[0];
+      /* loop automático */
+      let lp = null;
+      if (opts.loop) lp = findLoop(xi[0], rate);
+      /* fundidos de borde: entrada siempre; salida solo si no hay loop (el crossfade ya cierra el final) */
+      for (let c = 0; c < (same ? 1 : 2); c++) {
+        for (let i = 0; i < f; i++) xi[c][i] *= ramp(i, true);
+        if (!lp) for (let i = T - f; i < T; i++) xi[c][i] *= ramp(i - (T - f), false);
+        for (let i = 0; i < T; i++) xi[c][i] = Math.trunc(Math.max(-32768, Math.min(32767, xi[c][i])));
+      }
+      let frames, pcm, bits = 16;
+      if (lp) {
+        loops++; bits = opts.loopBits === 32 ? 32 : 16; frames = T;
+        const bps = bits / 8, blockLen = GUARD + T + GUARD; pcm = new Uint8Array(blockLen * 2 * bps); const fdv = new DataView(pcm.buffer);
+        /* el crossfade puede sumar por encima del pico: se baja el nivel solo si hace falta, para que no recorte */
+        const ys = [crossfade(xi[0], lp), same ? null : crossfade(xi[1], lp)];
+        let ymax = 0; for (const y of ys) if (y) for (let i = 0; i < T; i++) { const a = Math.abs(y[i]); if (a > ymax) ymax = a; }
+        const gain = ymax > 32767 ? 32767 / ymax : 1;
+        for (let c = 0; c < 2; c++) {
+          if (c === 1 && same) { pcm.copyWithin(blockLen * bps, 0, blockLen * bps); break; }
+          const y = ys[c], base = c * blockLen * bps;
+          if (bits === 32) for (let i = 0; i < T; i++) fdv.setFloat32(base + (GUARD + i) * 4, y[i] * gain / 32768, true);
+          else for (let i = 0; i < T; i++) fdv.setInt16(base + (GUARD + i) * 2, Math.max(-32768, Math.min(32767, roundHalfEven(y[i] * gain))), true);
+        }
+      } else {
+        frames = T + TAIL;
+        const blockLen = GUARD + T + TAIL + GUARD; pcm = new Uint8Array(blockLen * 4); const pdv = new DataView(pcm.buffer);
+        for (let c = 0; c < 2; c++) {
+          if (c === 1 && same) { pcm.copyWithin(blockLen * 2, 0, blockLen * 2); break; }
+          for (let i = 0; i < T; i++) pdv.setInt16(c * blockLen * 2 + (GUARD + i) * 2, xi[c][i], true);
+        }
+      }
+      const rpath = 'C:\\samples\\' + name + '\\' + rname + '.wav';
+      const subs = [];
+      let rsize = 0;
+      for (const [tag, s] of tpl.region) {
+        let d;
+        if (tag === 500) { d = d500.slice(); d[0] = r.note; d[1] = r.lo; d[2] = r.hi; d[3] = 0; d[4] = 127; }
+        else if (tag === 501) d = ascii(rname);
+        else if (tag === 502) d = ascii(rpath);
+        else if (tag === 503) {
+          d = d503.slice(); const v = new DataView(d.buffer); v.setUint32(0, frames, true); v.setFloat32(16, rate, true);
+          if (lp) { v.setUint32(20, 2, true); v.setUint32(24, lp.start, true); v.setUint32(28, lp.end, true); }
+          v.setUint32(36, bits, true);
+        }
+        else if (tag === 517) d = pcm;
+        else d = b64(s);
+        subs.push(chunkHeader(tag, d.length), d); rsize += 12 + d.length;
+      }
+      regionChunks.push(chunkHeader(3, rsize), ...subs);
+      total += 12 + rsize;
+      regs[k].loop = lp; regs[k].kept = T;
+      if (onProgress) { onProgress((k + 1) / N); if (opts.yield) await new Promise((res) => setTimeout(res, 0)); }
+    }
+    const endChunk = chunkHeader(2, 0);
+    total += 12;
+    parts[1] = chunkHeader(1, total);
+    return { parts: parts.concat(regionChunks, [endChunk]), regions: regs, name, loops, trimmed };
+  }
+
+  /* -------- ZIP sin compresión (solo para la vista previa, que no deja guardar .dwp) -------- */
+  let crcTable = null;
+  function crc32(parts) {
+    if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; } }
+    let c = 0xffffffff;
+    for (const p of parts) for (let i = 0; i < p.length; i++) c = crcTable[(c ^ p[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function zipStore(filename, parts) {
+    const nameB = ascii(filename); let size = 0; for (const p of parts) size += p.length;
+    const crc = crc32(parts);
+    const lh = new Uint8Array(30 + nameB.length), l = new DataView(lh.buffer);
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint16(6, 0x0800, true); l.setUint16(8, 0, true);
+    l.setUint16(10, 0, true); l.setUint16(12, 0x21, true); l.setUint32(14, crc, true); l.setUint32(18, size, true); l.setUint32(22, size, true);
+    l.setUint16(26, nameB.length, true); l.setUint16(28, 0, true); lh.set(nameB, 30);
+    const cd = new Uint8Array(46 + nameB.length), c = new DataView(cd.buffer);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+    c.setUint16(28, nameB.length, true); cd.set(nameB, 46);
+    const eo = new Uint8Array(22), e = new DataView(eo.buffer);
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, 1, true); e.setUint16(10, 1, true); e.setUint32(12, cd.length, true); e.setUint32(16, lh.length + size, true);
+    return [lh].concat(parts, [cd, eo]);
+  }
+
+  /* -------- markers automáticos -------- */
+  /* Un sonido empieza cuando la señal supera el umbral (dB bajo el pico) tras >= gapMs de silencio. El marker va preMs antes. El primero queda en 0. */
+  function detectMarkers(info, o) {
+    o = o || {};
+    const rate = info.fmt.rate, thrDb = o.thrDb == null ? -50 : o.thrDb, gap = o.gapMs == null ? 120 : o.gapMs, pre = o.preMs == null ? 10 : o.preMs;
+    const w = Math.max(1, Math.round(rate * 0.005)), nw = Math.floor(info.frames / w), env = new Float64Array(nw), step = Math.max(1, Math.floor(w / 8)), chs = Math.min(2, info.fmt.channels);
+    let pk = 0;
+    for (let k = 0; k < nw; k++) {
+      let m = 0;
+      for (let i = k * w; i < (k + 1) * w; i += step) for (let c = 0; c < chs; c++) { const v = Math.abs(info.read(i, c)); if (v > m) m = v; }
+      env[k] = m; if (m > pk) pk = m;
+    }
+    if (pk <= 0) return [0];
+    const thr = pk * Math.pow(10, thrDb / 20), minRun = Math.max(1, Math.ceil(gap / 5)), out = [0];
+    let quiet = minRun;                                   /* arranca "en silencio" para que el primer sonido cuente */
+    for (let k = 0; k < nw; k++) {
+      if (env[k] >= thr) {
+        if (quiet >= minRun) { const at = Math.max(0, k * w - Math.round(rate * pre / 1000)); if (at > out[out.length - 1]) out.push(at); }
+        quiet = 0;
+      } else quiet++;
+    }
+    return out;
+  }
+  function equalMarkers(info, n) {
+    n = Math.max(1, Math.min(MAX_REGIONS, Math.floor(n)));
+    const out = []; for (let i = 0; i < n; i++) { const v = Math.round(i * info.frames / n); if (!out.length || v > out[out.length - 1]) out.push(v); }
+    return out;
+  }
+  /* mueve un punto al cruce por cero / mínimo de amplitud más cercano (+-ms) para que el corte no haga clic */
+  function snapMarker(info, at, ms) {
+    const r = Math.round(info.fmt.rate * (ms || 4) / 1000); let best = Math.max(0, Math.min(info.frames - 1, at)), bv = Infinity;
+    for (let i = Math.max(0, at - r); i <= Math.min(info.frames - 1, at + r); i++) { let v = 0; for (let c = 0; c < Math.min(2, info.fmt.channels); c++) v += Math.abs(info.read(i, c)); if (v < bv) { bv = v; best = i; } }
+    return best;
+  }
+
+  return { parseWav, plan, buildDwp, detectMarkers, equalMarkers, snapMarker, estimateSize, decimate, findLoop, crossfade, trimLength, zipStore, cleanName, noteName, concat, MAX_REGIONS, BASE_NOTE, E };
+})();
+
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const TPL = {"prefix":"RHdQciYAAAAGAAAAEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAA","hdr":"ZAAAAB4AAAAAAAAAAAAAAAAAZmbmPgAAAAADAAAAAAAAAAAAAAAAAAAA","rest":"aAAAAAoAAAAAAAAAAAAAAAAAAAAAAGkAAAASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoAAAARAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAawAAABEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABsAAAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGwAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbQAAAAQAAAAAAAAAAAAAAG0AAAAEAAAAAAAAAAAAAABtAAAABAAAAAAAAAAAAAAAbQAAAAQAAAAAAAAAAAAAAG4AAAANAAAAAAAAAAEAAAAAAACAPwAAAABuAAAADQAAAAAAAAACAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAAwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAAQAAAAAAACAPwAAAABuAAAADQAAAAAAAAAFAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAABgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAAcAAAAAAACAPwAAAABuAAAADQAAAAAAAAAIAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAACQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAAoAAAAAAACAPwAAAABuAAAADQAAAAAAAAALAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAADAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAA0AAAAAAACAPwAAAABuAAAADQAAAAAAAAAOAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAADwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABAAAAAAAACAPwAAAABuAAAADQAAAAAAAAARAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAEgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABMAAAAAAACAPwAAAABuAAAADQAAAAAAAAAUAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAFQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABYAAAAAAACAPwAAAABuAAAADQAAAAAAAAAXAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAGAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABkAAAAAAACAPwAAAABuAAAADQAAAAAAAAAaAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAGwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABwAAAAAAACAPwAAAABuAAAADQAAAAAAAAAdAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAHgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAB8AAAAAAACAPwAAAABuAAAADQAAAAAAAAAgAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAIQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACIAAAAAAACAPwAAAABuAAAADQAAAAAAAAAjAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAJAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACUAAAAAAACAPwAAAABuAAAADQAAAAAAAAAmAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAJwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACgAAAAAAACAPwAAAABuAAAADQAAAAAAAAApAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAKgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACsAAAAAAACAPwAAAABuAAAADQAAAAAAAAAsAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAALQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAC4AAAAAAACAPwAAAABuAAAADQAAAAAAAAAvAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAMAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADEAAAAAAACAPwAAAABuAAAADQAAAAAAAAAyAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAMwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADQAAAAAAACAPwAAAABuAAAADQAAAAAAAAA1AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAANgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADcAAAAAAACAPwAAAABuAAAADQAAAAAAAAA4AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAOQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADoAAAAAAACAPwAAAABuAAAADQAAAAAAAAA7AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAPAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAD0AAAAAAACAPwAAAABuAAAADQAAAAAAAAA+AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAPwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEAAAAAAAACAPwAAAABuAAAADQAAAAAAAABBAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAQgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEMAAAAAAACAPwAAAABuAAAADQAAAAAAAABEAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAARQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEYAAAAAAACAPwAAAABuAAAADQAAAAAAAABHAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAASAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEkAAAAAAACAPwAAAABuAAAADQAAAAAAAABKAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAASwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEwAAAAAAACAPwAAAABuAAAADQAAAAAAAABNAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAATgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAE8AAAAAAACAPwAAAABuAAAADQAAAAAAAABQAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAUQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFIAAAAAAACAPwAAAABuAAAADQAAAAAAAABTAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAVAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFUAAAAAAACAPwAAAABuAAAADQAAAAAAAABWAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAVwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFgAAAAAAACAPwAAAABuAAAADQAAAAAAAABZAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAWgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFsAAAAAAACAPwAAAABuAAAADQAAAAAAAABcAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAXQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAF4AAAAAAACAPwAAAABuAAAADQAAAAAAAABfAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAYAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAGEAAAAAAACAPwAAAABuAAAADQAAAAAAAABiAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAYwAAAAAAAIA/AAAAAA==","region":[[500,""],[501,""],[502,""],[503,""],[504,"AAAAPwAAZAA="],[505,"AAAAAAAAAAAAAAAAAAA="],[506,"AAAAAAAAAAAAAAAAAACAPwAAAACQaYoFAAAAAJBpigUAAAAAAQAAAAAAAABAhBQA"],[507,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[507,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[508,"AAA="],[509,"AAAAAAAAgD8AAIA/7FE4Pg=="],[510,"AAAAAAAAAAAA"],[511,"AAAAAAAAAAAA"],[512,"AAAAAAAAAAAA"],[513,"AAAAAAAAAAAA"],[514,"AAAAAAAAAAAAAAAAAAAAAA=="],[514,"AAAAAAAAAAAAAAAAAAAAAA=="],[515,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[515,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[516,"AgACAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[517,""],[4,""]],"d503":"hFsAAAAAAAACAAAABAAAAABELEcAAAAAAAAAAAAAAAAAAAAAEAAAAA==","d500":"PAA8AH8AAAAAAACAPwAAAD8BAAAAAAIAAA=="};
+    /* ---------- idiomas ---------- */
+  const L = { lang: 'es' };
+  const SKIP = ['info', 'scopeCap', 'regions', 'nameHint', 'sizeEst', 'msg', 'okline', 'saveNote', 'introText', 'gMsg', 'gList', 'gInfo', 'gChips', 'gOk', 'gNote2', 'gOrdPrev', 'save', 'lang', 'gKeepV'];
+  function T(es) {
+    const a = Array.prototype.slice.call(arguments, 1), row = I18N[es];
+    let s = es;
+    if (L.lang !== 'es' && row) s = row[L.lang === 'en' ? 0 : L.lang === 'pt' ? 1 : 2] || es;
+    return s.replace(/\{(\d+)\}/g, (m, i) => (a[i] !== undefined ? a[i] : m));
+  }
+  const skipped = (n) => { for (let e = n.nodeType === 1 ? n : n.parentNode; e && e.nodeType === 1; e = e.parentNode) if (e.id && SKIP.indexOf(e.id) >= 0) return true; return false; };
+  function applyStatic() {
+    const root = document.querySelector('main'), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (skipped(n)) continue;
+      if (n.__es === undefined) { const t = n.nodeValue.trim(); if (!t) continue; n.__es = t; }
+      const lead = n.nodeValue.match(/^\s*/)[0], trail = n.nodeValue.match(/\s*$/)[0];
+      n.nodeValue = lead + T(n.__es) + trail;
+    }
+    root.querySelectorAll('[aria-label],[placeholder]').forEach((e) => {
+      if (e.parentNode && skipped(e.parentNode)) return;
+      ['aria-label', 'placeholder'].forEach((at) => {
+        if (!e.hasAttribute(at)) return;
+        e['__es_' + at] = e['__es_' + at] || e.getAttribute(at);
+        e.setAttribute(at, T(e['__es_' + at]));
+      });
+    });
+    if (document.__esTitle === undefined) document.__esTitle = document.title;
+    document.title = T(document.__esTitle);
+    document.documentElement.lang = L.lang;
+  }
+  function initialLang() {
+    try { const v = localStorage.getItem('w2d-lang'); if (v === 'es' || v === 'en' || v === 'pt' || v === 'ja') return v; } catch (e) {}
+    const n = ((navigator.languages && navigator.languages[0]) || navigator.language || 'es').toLowerCase();
+    return n.indexOf('pt') === 0 ? 'pt' : n.indexOf('es') === 0 ? 'es' : n.indexOf('ja') === 0 ? 'ja' : 'en';
+  }
+  const I18N = {
+"Idioma": [
+"Language",
+"Idioma",
+"言語"
+],
+"Convertí un audio (.wav con markers de Slicex, o .mp3, .ogg, .m4a, .flac…) en un programa de DirectWave (.dwp), sin abrir FL Studio. El archivo se procesa en este dispositivo y no se sube a ningún servidor.": [
+"Turn an audio file (a .wav with Slicex markers, or .mp3, .ogg, .m4a, .flac…) into a DirectWave program (.dwp), without opening FL Studio. The file is processed on this device and is never uploaded to a server.",
+"Converta um áudio (um .wav com markers do Slicex, ou .mp3, .ogg, .m4a, .flac…) em um programa do DirectWave (.dwp), sem abrir o FL Studio. O arquivo é processado neste dispositivo e não é enviado a nenhum servidor.",
+"オーディオ（Slicexのマーカー付き.wav、または.mp3、.ogg、.m4a、.flac…）を、FL Studioを開かずにDirectWaveのプログラム（.dwp）へ変換します。ファイルはこの端末内で処理され、サーバーにはアップロードされません。"
+],
+"Opcional · Generar una escala cromática": [
+"Optional · Generate a chromatic scale",
+"Opcional · Gerar uma escala cromática",
+"オプション · クロマチックスケールを生成"
+],
+"Subí tus samples y se arma un solo audio con cada nota afinada y un marker por nota. Después lo pasás directo al convertidor.": [
+"Upload your samples and get a single audio file with every note tuned and one marker per note. Then send it straight to the converter.",
+"Envie seus samples e será montado um único áudio com cada nota afinada e um marker por nota. Depois você o passa direto para o conversor.",
+"サンプルをアップロードすると、各ノートをチューニングし、ノートごとにマーカーを付けた1つのオーディオが作られます。そのままコンバーターに渡せます。"
+],
+"Elegir samples": [
+"Choose samples",
+"Escolher samples",
+"サンプルを選択"
+],
+"Probar con un ejemplo": [
+"Try an example",
+"Testar com um exemplo",
+"例で試す"
+],
+"Por defecto se usan en orden por nombre y se repiten en ciclo.": [
+"By default they are used in name order and repeat in a cycle.",
+"Por padrão são usados em ordem de nome e se repetem em ciclo.",
+"初期設定では名前順に使われ、ループして繰り返されます。"
+],
+"Orden de los samples": [
+"Sample order",
+"Ordem dos samples",
+"サンプルの順序"
+],
+"En orden: 1, 2, 3…": [
+"In order: 1, 2, 3…",
+"Em ordem: 1, 2, 3…",
+"順番：1, 2, 3…"
+],
+"Aleatorio": [
+"Random",
+"Aleatório",
+"ランダム"
+],
+"Ida y vuelta: 1, 2, 3, 2, 1…": [
+"Back and forth: 1, 2, 3, 2, 1…",
+"Ida e volta: 1, 2, 3, 2, 1…",
+"往復：1, 2, 3, 2, 1…"
+],
+"Personalizado": [
+"Custom",
+"Personalizado",
+"カスタム"
+],
+"Mezclar de nuevo": [
+"Shuffle again",
+"Embaralhar de novo",
+"もう一度シャッフル"
+],
+"Nota inicial": [
+"Start note",
+"Nota inicial",
+"開始ノート"
+],
+"Octava inicial": [
+"Start octave",
+"Oitava inicial",
+"開始オクターブ"
+],
+"Cantidad de notas (semitonos)": [
+"Number of notes (semitones)",
+"Quantidade de notas (semitons)",
+"ノート数（半音）"
+],
+"Opciones": [
+"Options",
+"Opções",
+"オプション"
+],
+"Afinar cada nota al tono exacto. Sin esto se repite el sample sin cambios.": [
+"Tune each note to the exact pitch. Without this the sample repeats unchanged.",
+"Afinar cada nota no tom exato. Sem isso o sample se repete sem mudanças.",
+"各ノートを正確な音程にチューニングします。オフの場合、サンプルはそのまま繰り返されます。"
+],
+"Limpiar cada sample: quita el offset y recorta en cruces por cero para evitar el chasquido inicial.": [
+"Clean each sample: removes the DC offset and trims at zero crossings to avoid an initial click.",
+"Limpar cada sample: remove o offset e corta em cruzamentos por zero para evitar o estalo inicial.",
+"各サンプルをクリーン：オフセットを除去し、ゼロクロスで切り出して冒頭のクリックノイズを防ぎます。"
+],
+"Igualar el volumen de cada nota con el del sample original.": [
+"Match each note's volume to the original sample.",
+"Igualar o volume de cada nota ao do sample original.",
+"各ノートの音量を元のサンプルに合わせます。"
+],
+"Entonación del sample:": [
+"Sample intonation:",
+"Entonação do sample:",
+"サンプルのイントネーション："
+],
+"0 % = cada nota queda con el tono totalmente fijo. Más alto = la nota conserva cómo sube y baja la voz original, centrada en el tono de la nota.": [
+"0 % = each note keeps a completely fixed pitch. Higher = the note keeps how the original voice rises and falls, centered on the note's pitch.",
+"0 % = cada nota fica com o tom totalmente fixo. Mais alto = a nota conserva como a voz original sobe e desce, centrada no tom da nota.",
+"0 % = 各ノートの音程を完全に固定します。大きいほど、元の声の音程の上がり下がりを、ノートの音程を中心に保ちます。"
+],
+"Cómo afinar": [
+"How to tune",
+"Como afinar",
+"チューニング方法"
+],
+"Automático (según el sample)": [
+"Automatic (depends on the sample)",
+"Automático (conforme o sample)",
+"自動（サンプルに応じて）"
+],
+"Fiel al original (voces ásperas)": [
+"Faithful to the original (rough voices)",
+"Fiel ao original (vozes ásperas)",
+"原音に忠実（ざらついた声向け）"
+],
+"Tono exacto, misma duración": [
+"Exact pitch, same duration",
+"Tom exato, mesma duração",
+"正確な音程・同じ長さ"
+],
+"Todos mantienen la duración. «Fiel al original» conserva la aspereza de la voz; «Tono exacto» la deja más limpia y estable.": [
+"All of them keep the duration. “Faithful to the original” keeps the roughness of the voice; “Exact pitch” makes it cleaner and steadier.",
+"Todos mantêm a duração. «Fiel ao original» conserva a aspereza da voz; «Tom exato» a deixa mais limpa e estável.",
+"どれも長さは変わりません。「原音に忠実」は声のざらつきを保ち、「正確な音程」はよりクリーンで安定した音になります。"
+],
+"Pausa entre notas (s)": [
+"Pause between notes (s)",
+"Pausa entre notas (s)",
+"ノート間の間隔（秒）"
+],
+"Fade por nota (ms)": [
+"Fade per note (ms)",
+"Fade por nota (ms)",
+"ノートごとのフェード（ms）"
+],
+"Generar escala": [
+"Generate scale",
+"Gerar escala",
+"スケールを生成"
+],
+"Usar en el convertidor": [
+"Use in the converter",
+"Usar no conversor",
+"コンバーターで使う"
+],
+"Descargar .wav": [
+"Download .wav",
+"Baixar .wav",
+".wavをダウンロード"
+],
+"Archivo": [
+"File",
+"Arquivo",
+"ファイル"
+],
+"Elegir archivo de audio": [
+"Choose audio file",
+"Escolher arquivo de áudio",
+"オーディオファイルを選択"
+],
+"Ejemplo": [
+"Example",
+"Exemplo",
+"例"
+],
+"Nota": [
+"Note",
+"Nota",
+"ノート"
+],
+"Desde": [
+"From",
+"De",
+"開始"
+],
+"Duración": [
+"Length",
+"Duração",
+"長さ"
+],
+"Markers: agregar o cambiar": [
+"Markers: add or change",
+"Markers: adicionar ou alterar",
+"マーカー：追加・変更"
+],
+"Tocá la forma de onda para poner un marker; tocá uno existente para quitarlo. O usá las opciones automáticas.": [
+"Tap the waveform to place a marker; tap an existing one to remove it. Or use the automatic options.",
+"Toque na forma de onda para colocar um marker; toque em um existente para removê-lo. Ou use as opções automáticas.",
+"波形をタップするとマーカーを置け、既存のマーカーをタップすると削除できます。自動オプションも使えます。"
+],
+"Detectar sonidos": [
+"Detect sounds",
+"Detectar sons",
+"音を検出"
+],
+"Sensible (sonidos suaves)": [
+"Sensitive (soft sounds)",
+"Sensível (sons suaves)",
+"高感度（小さい音）"
+],
+"Normal": [
+"Normal",
+"Normal",
+"標準"
+],
+"Poco sensible (solo golpes fuertes)": [
+"Low sensitivity (loud hits only)",
+"Pouco sensível (só batidas fortes)",
+"低感度（強い打音のみ）"
+],
+"Detectar": [
+"Detect",
+"Detectar",
+"検出"
+],
+"Dividir en partes iguales": [
+"Split into equal parts",
+"Dividir em partes iguais",
+"等分割"
+],
+"Dividir": [
+"Split",
+"Dividir",
+"分割"
+],
+"Mover todos los markers (milisegundos)": [
+"Move all markers (milliseconds)",
+"Mover todos os markers (milissegundos)",
+"すべてのマーカーを移動（ミリ秒）"
+],
+"◀ Antes": [
+"◀ Earlier",
+"◀ Antes",
+"◀ 前へ"
+],
+"Después ▶": [
+"Later ▶",
+"Depois ▶",
+"後ろへ ▶"
+],
+"Quitar todos": [
+"Remove all",
+"Remover todos",
+"すべて削除"
+],
+"Restaurar los del archivo": [
+"Restore the file's markers",
+"Restaurar os do arquivo",
+"ファイルのマーカーに戻す"
+],
+"Nombre del programa": [
+"Program name",
+"Nome do programa",
+"プログラム名"
+],
+"Nombre": [
+"Name",
+"Nome",
+"名前"
+],
+"Crear": [
+"Create",
+"Criar",
+"作成"
+],
+"Calidad del audio": [
+"Audio quality",
+"Qualidade do áudio",
+"音質"
+],
+"Alta · loops a 32 bit, como FL (pesa el doble)": [
+"High · 32-bit loops, like FL (twice the size)",
+"Alta · loops em 32 bit, como o FL (pesa o dobro)",
+"高 · ループは32bit、FLと同じ（容量は2倍）"
+],
+"Estándar · 16 bit, frecuencia original": [
+"Standard · 16-bit, original sample rate",
+"Padrão · 16 bit, frequência original",
+"標準 · 16bit、元のサンプルレート"
+],
+"Liviana · mitad de la frecuencia de muestreo": [
+"Light · half the sample rate",
+"Leve · metade da taxa de amostragem",
+"軽量 · サンプルレート半分"
+],
+"Mínima · cuarta parte de la frecuencia": [
+"Minimum · a quarter of the sample rate",
+"Mínima · um quarto da taxa de amostragem",
+"最小 · サンプルレート4分の1"
+],
+"Recortar silencios: conservar solo el primer sonido de cada región, como hace FL Studio.": [
+"Trim silences: keep only the first sound of each region, as FL Studio does.",
+"Cortar silêncios: manter só o primeiro som de cada região, como faz o FL Studio.",
+"無音をカット：FL Studioと同様に、各リージョンの最初の音だけを残します。"
+],
+"Crear loop automático con crossfade en los sonidos que se sostienen.": [
+"Create an automatic loop with crossfade on sustained sounds.",
+"Criar loop automático com crossfade nos sons que se sustentam.",
+"持続する音に、クロスフェード付きの自動ループを作成します。"
+],
+"Los sonidos que decaen o duran menos de 0,3 s quedan sin loop.": [
+"Sounds that decay or last less than 0.3 s get no loop.",
+"Sons que decaem ou duram menos de 0,3 s ficam sem loop.",
+"減衰する音や0.3秒未満の音にはループが付きません。"
+],
+"Crear .dwp": [
+"Create .dwp",
+"Criar .dwp",
+".dwpを作成"
+],
+"Cómo se asignan las notas": [
+"How notes are assigned",
+"Como as notas são atribuídas",
+"ノートの割り当て方"
+],
+"El primer marker queda en C5 (nota 60) y cada marker siguiente sube un semitono. La primera región también cubre las teclas más graves y la última las más agudas. Con más de 68 markers, la primera nota baja para que la última quede en la tecla 127; el máximo es 128. El audio anterior al primer marker se ignora, salvo que marques la opción para incluirlo. Cada región se guarda normalizada. La calidad Estándar usa 16 bit y la frecuencia original, como FL Studio. Alta guarda los loops a 32 bit, con el doble de peso. Liviana y Mínima bajan la frecuencia de muestreo a la mitad o a un cuarto: pesan menos pero pierden agudos. El loop automático busca un largo que sea un múltiplo del período del sonido y mezcla el final con el material anterior al inicio del loop, con el mismo tipo de crossfade que genera DirectWave.": [
+"The first marker lands on C5 (note 60) and each following marker goes up one semitone. The first region also covers the lowest keys and the last one the highest. With more than 68 markers, the first note moves down so the last one lands on key 127; the maximum is 128. Audio before the first marker is ignored unless you tick the option to include it. Each region is saved normalized. Standard quality uses 16-bit and the original sample rate, like FL Studio. High stores loops at 32-bit, at twice the size. Light and Minimum lower the sample rate to half or a quarter: smaller files, but they lose treble. The automatic loop looks for a length that is a multiple of the sound's period and blends the end with the material before the loop start, using the same kind of crossfade DirectWave produces.",
+"O primeiro marker fica em C5 (nota 60) e cada marker seguinte sobe um semitom. A primeira região também cobre as teclas mais graves e a última as mais agudas. Com mais de 68 markers, a primeira nota desce para que a última fique na tecla 127; o máximo é 128. O áudio anterior ao primeiro marker é ignorado, a menos que você marque a opção para incluí-lo. Cada região é salva normalizada. A qualidade Padrão usa 16 bit e a frequência original, como o FL Studio. Alta guarda os loops em 32 bit, com o dobro do peso. Leve e Mínima reduzem a taxa de amostragem à metade ou a um quarto: pesam menos, mas perdem agudos. O loop automático procura um comprimento que seja múltiplo do período do som e mistura o final com o material anterior ao início do loop, com o mesmo tipo de crossfade que o DirectWave gera.",
+"最初のマーカーはC5（ノート60）に置かれ、以降のマーカーは1つごとに半音ずつ上がります。最初のリージョンは最も低い鍵盤まで、最後のリージョンは最も高い鍵盤までをカバーします。マーカーが68個を超える場合は、最後のノートが鍵盤127になるよう最初のノートが下がります（最大128）。最初のマーカーより前の音は、含めるオプションをオンにしない限り無視されます。各リージョンは正規化して保存されます。標準画質は16bitで元のサンプルレート（FL Studioと同じ）、高はループを32bit（容量2倍）で保存します。軽量と最小はサンプルレートを半分または4分の1に下げ、容量は減りますが高音が失われます。自動ループは音の周期の整数倍となる長さを探し、DirectWaveが作るものと同種のクロスフェードで、ループ開始前の素材と終端を混ぜ合わせます。"
+],
+"Hecho a partir de archivos de Slicex y de programas guardados por DirectWave. Probado con 3 y 15 regiones a 44,1 kHz.": [
+"Built from Slicex files and programs saved by DirectWave. Tested with 3 and 15 regions at 44.1 kHz.",
+"Feito a partir de arquivos do Slicex e de programas salvos pelo DirectWave. Testado com 3 e 15 regiões a 44,1 kHz.",
+"Slicexのファイルと、DirectWaveが保存したプログラムをもとに作られています。44.1 kHzで3リージョンと15リージョンでテスト済みです。"
+],
+"Orden personalizado de samples": [
+"Custom sample order",
+"Ordem personalizada dos samples",
+"サンプルのカスタム順序"
+],
+"Ej: 1, 3, 2, 2, 5, 4": [
+"E.g. 1, 3, 2, 2, 5, 4",
+"Ex.: 1, 3, 2, 2, 5, 4",
+"例：1, 3, 2, 2, 5, 4"
+],
+"Forma de onda con los markers": [
+"Waveform with markers",
+"Forma de onda com os markers",
+"マーカー付きの波形"
+],
+"Mover antes": [
+"Move earlier",
+"Mover antes",
+"前へ移動"
+],
+"Mover después": [
+"Move later",
+"Mover depois",
+"後ろへ移動"
+],
+"Mi programa": [
+"My program",
+"Meu programa",
+"マイプログラム"
+],
+"Rangos rápidos": [
+"Quick ranges",
+"Intervalos rápidos",
+"クイック範囲"
+],
+"Regiones": [
+"Regions",
+"Regiões",
+"リージョン"
+],
+"Samples": [
+"Samples",
+"Samples",
+"サンプル"
+],
+"mono": [
+"mono",
+"mono",
+"モノラル"
+],
+"estéreo": [
+"stereo",
+"estéreo",
+"ステレオ"
+],
+"{0} canales": [
+"{0} channels",
+"{0} canais",
+"{0}チャンネル"
+],
+"Elegí un archivo para empezar.": [
+"Choose a file to start.",
+"Escolha um arquivo para começar.",
+"ファイルを選んで始めましょう。"
+],
+"Quitar el marker de {0}": [
+"Remove the marker of {0}",
+"Remover o marker de {0}",
+"{0}のマーカーを削除"
+],
+"Las regiones se llaman ": [
+"Regions are named ",
+"As regiões se chamam ",
+"リージョン名は "
+],
+" Se usan solo letras, números, espacio, guion y guion bajo.": [
+" Only letters, numbers, space, hyphen and underscore are used.",
+" São usados só letras, números, espaço, hífen e sublinhado.",
+" 使えるのは英数字、スペース、ハイフン、アンダースコアのみです。"
+],
+"Elegí un archivo para ver el tamaño estimado.": [
+"Choose a file to see the estimated size.",
+"Escolha um arquivo para ver o tamanho estimado.",
+"ファイルを選ぶと推定サイズが表示されます。"
+],
+"Tamaño: hasta {0} · {1}, {2}. El recorte de silencios puede bajarlo más.": [
+"Size: up to {0} · {1}, {2}. Trimming silences can lower it further.",
+"Tamanho: até {0} · {1}, {2}. O corte de silêncios pode reduzi-lo ainda mais.",
+"サイズ：最大{0} · {1}、{2}。無音カットでさらに小さくなる場合があります。"
+],
+"loops a 32 bit": [
+"32-bit loops",
+"loops em 32 bit",
+"ループ32bit"
+],
+"16 bit": [
+"16-bit",
+"16 bit",
+"16bit"
+],
+"{0} región, de {1} a {2}.": [
+"{0} region, from {1} to {2}.",
+"{0} região, de {1} a {2}.",
+"{0}リージョン（{1}～{2}）。"
+],
+"{0} regiones, de {1} a {2}.": [
+"{0} regions, from {1} to {2}.",
+"{0} regiões, de {1} a {2}.",
+"{0}リージョン（{1}～{2}）。"
+],
+"Este audio no tiene markers: se crea una sola región con todo el audio. Podés agregarlos en «Markers».": [
+"This audio has no markers: a single region with all the audio will be created. You can add them under “Markers”.",
+"Este áudio não tem markers: será criada uma única região com todo o áudio. Você pode adicioná-los em «Markers».",
+"このオーディオにはマーカーがないため、全体を1つのリージョンにします。「マーカー」で追加できます。"
+],
+"No se incluye el audio anterior al primer marker ({0}).": [
+"The audio before the first marker ({0}) is not included.",
+"O áudio anterior ao primeiro marker ({0}) não é incluído.",
+"最初のマーカーより前の音（{0}）は含まれません。"
+],
+"Con más de 68 markers las notas empiezan más abajo de C5 para llegar a la tecla 127.": [
+"With more than 68 markers the notes start below C5 so the last one reaches key 127.",
+"Com mais de 68 markers as notas começam abaixo de C5 para chegar à tecla 127.",
+"マーカーが68個を超えるため、最後のノートが鍵盤127になるよう、C5より低い音から始まります。"
+],
+"Listo para crear.": [
+"Ready to create.",
+"Pronto para criar.",
+"作成できます。"
+],
+"convertido a WAV": [
+"converted to WAV",
+"convertido para WAV",
+"WAVに変換済み"
+],
+"{0} marker": [
+"{0} marker",
+"{0} marker",
+"マーカー{0}個"
+],
+"{0} markers": [
+"{0} markers",
+"{0} markers",
+"マーカー{0}個"
+],
+"Incluir el audio anterior al primer marker ({0}) como una región más, con su propia nota.": [
+"Include the audio before the first marker ({0}) as one more region, with its own note.",
+"Incluir o áudio anterior ao primeiro marker ({0}) como mais uma região, com sua própria nota.",
+"最初のマーカーより前の音（{0}）を、独自のノートを持つリージョンとして含める。"
+],
+"Buscando sonidos…": [
+"Looking for sounds…",
+"Procurando sons…",
+"音を検出中…"
+],
+"Se encontraron {0} sonidos y el máximo es {1}. Probá con menos sensibilidad.": [
+"Found {0} sounds and the maximum is {1}. Try a lower sensitivity.",
+"Foram encontrados {0} sons e o máximo é {1}. Tente com menos sensibilidade.",
+"{0}個の音が見つかりましたが、上限は{1}個です。感度を下げてみてください。"
+],
+"Elegí entre 2 y {0} partes.": [
+"Choose between 2 and {0} parts.",
+"Escolha entre 2 e {0} partes.",
+"2～{0}の間で選んでください。"
+],
+"Poné entre 1 y 2000 ms.": [
+"Enter between 1 and 2000 ms.",
+"Informe entre 1 e 2000 ms.",
+"1～2000 msの間で入力してください。"
+],
+"No hay markers para mover.": [
+"There are no markers to move.",
+"Não há markers para mover.",
+"移動するマーカーがありません。"
+],
+"Markers movidos {0} ms antes.": [
+"Markers moved {0} ms earlier.",
+"Markers movidos {0} ms para antes.",
+"マーカーを{0} ms前に移動しました。"
+],
+"Markers movidos {0} ms después.": [
+"Markers moved {0} ms later.",
+"Markers movidos {0} ms para depois.",
+"マーカーを{0} ms後ろに移動しました。"
+],
+"Este navegador no puede decodificar audio.": [
+"This browser cannot decode audio.",
+"Este navegador não consegue decodificar áudio.",
+"このブラウザはオーディオをデコードできません。"
+],
+"No se pudo leer el archivo como audio. Probá con .wav, .mp3, .ogg, .m4a o .flac.": [
+"The file could not be read as audio. Try .wav, .mp3, .ogg, .m4a or .flac.",
+"Não foi possível ler o arquivo como áudio. Tente .wav, .mp3, .ogg, .m4a ou .flac.",
+"ファイルをオーディオとして読み込めませんでした。.wav、.mp3、.ogg、.m4a、.flacをお試しください。"
+],
+"Convirtiendo {0} a WAV…": [
+"Converting {0} to WAV…",
+"Convertendo {0} para WAV…",
+"{0}をWAVに変換中…"
+],
+"Leyendo {0}…": [
+"Reading {0}…",
+"Lendo {0}…",
+"{0}を読み込み中…"
+],
+"Así se ve un archivo con 3 markers: cada marker abre una región y cada región queda en una nota.": [
+"This is what a file with 3 markers looks like: each marker opens a region and each region lands on a note.",
+"Assim fica um arquivo com 3 markers: cada marker abre uma região e cada região fica em uma nota.",
+"マーカーが3つあるファイルの例です。各マーカーがリージョンを開始し、各リージョンが1つのノートに割り当てられます。"
+],
+"No se pudo leer el archivo.": [
+"The file could not be read.",
+"Não foi possível ler o arquivo.",
+"ファイルを読み込めませんでした。"
+],
+"Creando…": [
+"Creating…",
+"Criando…",
+"作成中…"
+],
+"ninguna con loop": [
+"none with loop",
+"nenhuma com loop",
+"ループなし"
+],
+"{0} con loop": [
+"{0} with loop",
+"{0} com loop",
+"{0}個ループ付き"
+],
+"{0} recortada": [
+"{0} trimmed",
+"{0} cortada",
+"{0}個カット済み"
+],
+"{0} recortadas": [
+"{0} trimmed",
+"{0} cortadas",
+"{0}個カット済み"
+],
+"{0} región": [
+"{0} region",
+"{0} região",
+"{0}リージョン"
+],
+"{0} regiones": [
+"{0} regions",
+"{0} regiões",
+"{0}リージョン"
+],
+"No se pudo crear el archivo.": [
+"The file could not be created.",
+"Não foi possível criar o arquivo.",
+"ファイルを作成できませんでした。"
+],
+"Guardar .zip con el .dwp": [
+"Save .zip with the .dwp",
+"Salvar .zip com o .dwp",
+".dwp入りの.zipを保存"
+],
+"Esta vista previa solo permite guardar archivos comunes: se entrega en un .zip. Descomprimilo y abrí el .dwp en DirectWave.": [
+"This preview can only save common file types, so it is delivered as a .zip. Unzip it and open the .dwp in DirectWave.",
+"Esta pré-visualização só permite salvar arquivos comuns: é entregue em um .zip. Descompacte e abra o .dwp no DirectWave.",
+"このプレビューでは一般的な形式のファイルしか保存できないため、.zipで渡されます。解凍して、.dwpをDirectWaveで開いてください。"
+],
+"Descargar .dwp": [
+"Download .dwp",
+"Baixar .dwp",
+".dwpをダウンロード"
+],
+"Abrilo desde DirectWave (Archivo o Open).": [
+"Open it from DirectWave (File or Open).",
+"Abra-o pelo DirectWave (Arquivo ou Open).",
+"DirectWaveの「File」または「Open」から開いてください。"
+],
+"Listo.": [
+"Done.",
+"Pronto.",
+"完了しました。"
+],
+"Guardado.": [
+"Saved.",
+"Salvo.",
+"保存しました。"
+],
+"Cancelaste el guardado.": [
+"Saving cancelled.",
+"Você cancelou o salvamento.",
+"保存をキャンセルしました。"
+],
+"No se pudo guardar el archivo.": [
+"The file could not be saved.",
+"Não foi possível salvar o arquivo.",
+"ファイルを保存できませんでした。"
+],
+"Descarga iniciada.": [
+"Download started.",
+"Download iniciado.",
+"ダウンロードを開始しました。"
+],
+"No es un archivo WAV válido.": [
+"This is not a valid WAV file.",
+"Este não é um arquivo WAV válido.",
+"有効なWAVファイルではありません。"
+],
+"El WAV no tiene los bloques fmt y data.": [
+"The WAV has no fmt and data blocks.",
+"O WAV não tem os blocos fmt e data.",
+"WAVにfmtブロックとdataブロックがありません。"
+],
+"Formato de audio no soportado ({0} bits, tipo {1}). Usá un WAV PCM o float.": [
+"Unsupported audio format ({0} bits, type {1}). Use a PCM or float WAV.",
+"Formato de áudio não suportado ({0} bits, tipo {1}). Use um WAV PCM ou float.",
+"未対応のオーディオ形式です（{0}ビット、タイプ{1}）。PCMまたはfloatのWAVを使ってください。"
+],
+"El WAV no tiene canales.": [
+"The WAV has no channels.",
+"O WAV não tem canais.",
+"WAVにチャンネルがありません。"
+],
+"El WAV no tiene audio.": [
+"The WAV has no audio.",
+"O WAV não tem áudio.",
+"WAVに音声がありません。"
+],
+"Hay {0} markers; el máximo es {1} (una región por tecla).": [
+"There are {0} markers; the maximum is {1} (one region per key).",
+"Há {0} markers; o máximo é {1} (uma região por tecla).",
+"マーカーが{0}個あります。上限は{1}個です（鍵盤1つにつき1リージョン）。"
+],
+"Elegí al menos un sample para empezar.": [
+"Choose at least one sample to start.",
+"Escolha pelo menos um sample para começar.",
+"始めるには、サンプルを1つ以上選んでください。"
+],
+"Leyendo samples…": [
+"Reading samples…",
+"Lendo samples…",
+"サンプルを読み込み中…"
+],
+"No se pudo leer: {0}.": [
+"Could not read: {0}.",
+"Não foi possível ler: {0}.",
+"読み込めませんでした：{0}。"
+],
+"Analizando samples y generando {0} notas…": [
+"Analyzing samples and generating {0} notes…",
+"Analisando samples e gerando {0} notas…",
+"サンプルを解析し、{0}ノートを生成中…"
+],
+"{0} notas · {1} s · {2}": [
+"{0} notes · {1} s · {2}",
+"{0} notas · {1} s · {2}",
+"{0}ノート · {1}秒 · {2}"
+],
+"Tiene más notas de las que admite el convertidor ({0}).": [
+"It has more notes than the converter supports ({0}).",
+"Tem mais notas do que o conversor suporta ({0}).",
+"コンバーターが対応するノート数（{0}）を超えています。"
+],
+"Listo en {0} s.": [
+"Done in {0} s.",
+"Pronto em {0} s.",
+"{0}秒で完了しました。"
+],
+"No se pudo generar la escala: {0}": [
+"The scale could not be generated: {0}",
+"Não foi possível gerar a escala: {0}",
+"スケールを生成できませんでした：{0}"
+],
+"error desconocido": [
+"unknown error",
+"erro desconhecido",
+"不明なエラー"
+],
+"Escala cargada: {0} markers. Ya podés crear el .dwp más abajo.": [
+"Scale loaded: {0} markers. You can now create the .dwp below.",
+"Escala carregada: {0} markers. Agora você pode criar o .dwp mais abaixo.",
+"スケールを読み込みました（マーカー{0}個）。下で.dwpを作成できます。"
+],
+"No se pudo cargar en el convertidor.": [
+"It could not be loaded into the converter.",
+"Não foi possível carregar no conversor.",
+"コンバーターに読み込めませんでした。"
+],
+"Quitar {0}": [
+"Remove {0}",
+"Remover {0}",
+"{0}を削除"
+],
+"{0} a {1} · {2} notas": [
+"{0} to {1} · {2} notes",
+"{0} a {1} · {2} notas",
+"{0}～{1} · {2}ノート"
+],
+" (el convertidor admite hasta {0})": [
+" (the converter supports up to {0})",
+" (o conversor aceita até {0})",
+"（コンバーターは最大{0}まで対応）"
+],
+"1 octava": [
+"1 octave",
+"1 oitava",
+"1オクターブ"
+],
+"2 octavas": [
+"2 octaves",
+"2 oitavas",
+"2オクターブ"
+],
+"3 octavas": [
+"3 octaves",
+"3 oitavas",
+"3オクターブ"
+],
+"5 octavas": [
+"5 octaves",
+"5 oitavas",
+"5オクターブ"
+],
+"Escribí números del 1 al {0} separados por comas. Mientras tanto va en orden. ": [
+"Type numbers from 1 to {0} separated by commas. Meanwhile it goes in order. ",
+"Digite números de 1 a {0} separados por vírgulas. Enquanto isso segue em ordem. ",
+"1～{0}の数字をカンマで区切って入力してください。それまでは順番どおりになります。"
+],
+"Samples por nota: ": [
+"Samples per note: ",
+"Samples por nota: ",
+"ノートごとのサンプル："
+]
+};
+
+  const $ = (id) => document.getElementById(id);
+  const el = { file: $('file'), info: $('info'), scope: $('scope'), badge: $('demoBadge'), cap: $('scopeCap'), regions: $('regions'),
+    quality: $('quality'), sizeEst: $('sizeEst'), optTrim: $('optTrim'), optLoop: $('optLoop'), intro: $('intro'), introRow: $('introRow'), mk: $('mk'), mkSens: $('mkSens'), mkDetect: $('mkDetect'), mkN: $('mkN'), mkEqual: $('mkEqual'), mkClear: $('mkClear'), mkBack: $('mkBack'), mkFwd: $('mkFwd'), mkMs: $('mkMs'), mkRestore: $('mkRestore'), introText: $('introText'), pname: $('pname'), hint: $('nameHint'), make: $('make'), prog: $('prog'), msg: $('msg'), result: $('result'), okline: $('okline'), save: $('save'), saveNote: $('saveNote') };
+  let state = null;          // { info, plan, fileName, peaks }
+  let built = null;          // { blob, filename, regions }
+  let dl = null;             // capacidad "downloads" (solo dentro de la vista previa publicada)
+
+  /* ---------- utilidades ---------- */
+  const fmtTime = (fr, rate) => { const s = fr / rate, m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(3).padStart(6, '0'); };
+  const fmtDur = (fr, rate) => (fr / rate).toFixed(3) + ' s';
+  const DEC = () => (L.lang === 'en' || L.lang === 'ja' ? '.' : ',');
+  const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', DEC()) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const chanText = (c) => c === 1 ? T('mono') : c === 2 ? T('estéreo') : T('{0} canales', c);
+  let lastSay = ['Elegí un archivo para empezar.', '', []];
+  function say(es, kind) { lastSay = [es, kind, Array.prototype.slice.call(arguments, 2)]; el.msg.textContent = T.apply(null, [es].concat(lastSay[2])); el.msg.className = 'msg' + (kind ? ' ' + kind : ''); }
+  function sayErr(e, fb) { if (e && e.tpl) say.apply(null, [e.tpl, 'err'].concat(e.args)); else say((e && e.message) || fb, 'err'); }
+  function terr() { return W2D.E.apply(null, arguments); }
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  /* ---------- forma de onda ---------- */
+  function realPeaks(info, cols) {
+    const mx = new Float32Array(cols), mn = new Float32Array(cols), fpc = info.frames / cols, K = 48;
+    let top = 1;
+    for (let c = 0; c < cols; c++) {
+      let hi = -Infinity, lo = Infinity;
+      for (let k = 0; k < K; k++) { const v = info.read(Math.min(info.frames - 1, Math.floor(c * fpc + k * fpc / K)), 0); if (v > hi) hi = v; if (v < lo) lo = v; }
+      mx[c] = hi; mn[c] = lo; top = Math.max(top, Math.abs(hi), Math.abs(lo));
+    }
+    for (let c = 0; c < cols; c++) { mx[c] /= top; mn[c] /= top; }
+    return { mx, mn };
+  }
+  function demoPeaks(cols) {
+    const mx = new Float32Array(cols), mn = new Float32Array(cols), cuts = [0, 0.45, 0.72, 1];
+    for (let c = 0; c < cols; c++) {
+      const x = c / cols; let s = 0; while (x >= cuts[s + 1]) s++;
+      const t = (x - cuts[s]) / (cuts[s + 1] - cuts[s]);
+      const env = Math.min(1, t * 14) * Math.pow(1 - t, 1.6) * (0.55 + 0.4 * Math.sin(s * 2.3 + 1));
+      const j = 0.75 + 0.25 * Math.sin(c * 1.7 + s * 4) * Math.cos(c * 0.37);
+      mx[c] = env * j; mn[c] = -env * (0.7 + 0.3 * Math.cos(c * 1.3 + s));
+    }
+    return { mx, mn };
+  }
+  function draw() {
+    const cv = el.scope, dpr = window.devicePixelRatio || 1, w = Math.max(200, Math.floor(cv.clientWidth * dpr)), h = Math.floor(cv.clientHeight * dpr);
+    if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h;
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, w, h);
+    const peaks = state ? realPeaks(state.info, w) : demoPeaks(w);
+    const top = 20 * dpr, mid = top + (h - top) / 2, amp = (h - top) / 2 - 4 * dpr;
+    ctx.fillStyle = css('--line'); ctx.fillRect(0, Math.round(mid), w, Math.max(1, Math.round(dpr)));
+    ctx.fillStyle = css('--wave');
+    for (let x = 0; x < w; x++) { const a = mid - peaks.mx[x] * amp, b = mid - peaks.mn[x] * amp; ctx.fillRect(x, a, 1, Math.max(1, b - a)); }
+    const marks = state ? state.plan.map((r) => ({ at: r.start / state.info.frames, name: r.name })) : [{ at: 0, name: 'C5' }, { at: 0.45, name: 'C#5' }, { at: 0.72, name: 'D5' }];
+    ctx.font = '500 ' + Math.round(11 * dpr) + 'px ' + css('--font-mono'); ctx.textBaseline = 'top';
+    let lastEnd = -1e9;
+    for (const m of marks) {
+      const x = Math.min(w - 1, Math.round(m.at * w));
+      ctx.fillStyle = css('--mark'); ctx.fillRect(x, 0, Math.max(1, Math.round(1.5 * dpr)), h);
+      const tw = ctx.measureText(m.name).width;
+      if (x + 4 * dpr > lastEnd + 3 * dpr && x + 4 * dpr + tw < w) { ctx.fillText(m.name, x + 4 * dpr, 3 * dpr); lastEnd = x + 4 * dpr + tw; }
+    }
+  }
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 120); });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(draw, 50));
+
+  /* ---------- lista de regiones ---------- */
+  function listRegions(rows) {
+    el.regions.textContent = '';
+    for (const r of rows) {
+      const li = document.createElement('li');
+      for (const [cls, txt] of [['note', r.name], ['t', r.from], ['t', r.dur]]) { const s = document.createElement('span'); s.className = cls; s.textContent = txt; li.appendChild(s); }
+      if (r.marker != null) { const x = document.createElement('button'); x.className = 'x secondary'; x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', T('Quitar el marker de {0}', r.name)); x.addEventListener('click', () => setMarkers(state.info.markers.filter((m) => m !== r.marker))); li.appendChild(x); } else li.appendChild(document.createElement('span'));
+      el.regions.appendChild(li);
+    }
+  }
+  function showDemo() {
+    listRegions([{ name: 'C5', from: '0:00.000', dur: '0.503 s' }, { name: 'C#5', from: '0:00.503', dur: '0.199 s' }, { name: 'D5', from: '0:00.703', dur: '0.141 s' }]);
+    el.badge.hidden = false; draw();
+  }
+
+  /* ---------- nombre ---------- */
+  function updateHint() {
+    const n = W2D.cleanName(el.pname.value || 'programa');
+    const second = state && state.plan[1] ? state.plan[1].name : 'C#5';
+    const first = state ? state.plan[0].name : 'C5';
+    el.hint.textContent = '';
+    el.hint.append(T('Las regiones se llaman '));
+    const a = document.createElement('code'); a.textContent = n + '_' + first + '_127'; el.hint.append(a, ', ');
+    const b = document.createElement('code'); b.textContent = n + '_' + second + '_127'; el.hint.append(b, '…');
+    if (el.pname.value && n !== el.pname.value.trim()) { el.hint.append(T(' Se usan solo letras, números, espacio, guion y guion bajo.')); }
+  }
+  el.pname.addEventListener('input', () => { updateHint(); resetResult(); });
+  function currentOpts() {
+    const q = el.quality.value;
+    return { trim: el.optTrim.checked, loop: el.optLoop.checked, rateDiv: q === 'lo' ? 2 : q === 'min' ? 4 : 1, loopBits: q === 'hi' ? 32 : 16 };
+  }
+  const fmtKhz = (hz) => (hz / 1000).toFixed(hz % 1000 === 0 ? 0 : 3).replace(/0+$/, '').replace(/\.$/, '').replace('.', DEC()) + ' kHz';
+  function updateEstimate() {
+    if (!state) { el.sizeEst.textContent = T('Elegí un archivo para ver el tamaño estimado.'); return; }
+    const o = currentOpts(), rate = state.info.fmt.rate / o.rateDiv;
+    el.sizeEst.textContent = T('Tamaño: hasta {0} · {1}, {2}. El recorte de silencios puede bajarlo más.', fmtSize(W2D.estimateSize(state.info, o)), fmtKhz(rate), o.loop && o.loopBits === 32 ? T('loops a 32 bit') : T('16 bit'));
+  }
+  function limitQuality(rate) {
+    for (const [v, div] of [['lo', 2], ['min', 4]]) el.quality.querySelector('option[value=' + v + ']').disabled = rate / div < 8000;
+    if (el.quality.selectedOptions[0].disabled) el.quality.value = 'std';
+  }
+  [el.optTrim, el.optLoop, el.quality].forEach((e) => e.addEventListener('change', () => { resetResult(); updateEstimate(); }));
+
+  /* ---------- carga de archivo ---------- */
+  function resetResult() { built = null; el.result.hidden = true; el.prog.hidden = true; }
+  function refreshPlan() {
+    const info = state.info; info.includeIntro = el.intro.checked;
+    const plan = W2D.plan(info); state.plan = plan;
+    const mset = new Set(info.markers);
+    listRegions(plan.map((r) => ({ marker: mset.has(r.start) ? r.start : null, name: r.name, from: fmtTime(r.start, info.fmt.rate), dur: fmtDur(r.len, info.fmt.rate) })));
+    el.cap.textContent = T(plan.length === 1 ? '{0} región, de {1} a {2}.' : '{0} regiones, de {1} a {2}.', plan.length, plan[0].name, plan[plan.length - 1].name);
+    updateHint(); updateEstimate(); draw();
+    if (info.markers.length === 0) say('Este audio no tiene markers: se crea una sola región con todo el audio. Podés agregarlos en «Markers».', 'warn');
+    else if (info.introFrames && !info.includeIntro) say('No se incluye el audio anterior al primer marker ({0}).', 'warn', fmtDur(info.introFrames, info.fmt.rate));
+    else if (plan.length > 68) say('Con más de 68 markers las notas empiezan más abajo de C5 para llegar a la tecla 127.', 'warn');
+    else say('Listo para crear.');
+  }
+  el.intro.addEventListener('change', () => { if (!state) return; resetResult(); try { refreshPlan(); } catch (e) { el.intro.checked = false; sayErr(e); } });
+  function renderFacts() {
+    const info = state.info; el.info.hidden = false; el.info.textContent = '';
+    const items = [[state.fileName, 'fname'], [fmtTime(info.frames, info.fmt.rate)], [(info.fmt.rate / 1000).toString().replace('.', DEC()) + ' kHz'], [info.fmt.tag === 3 ? 'float ' + info.fmt.bits + ' bit' : info.fmt.bits + ' bit'], [chanText(info.fmt.channels)], [state.conv ? T('convertido a WAV') : ''], [T(info.markers.length === 1 ? '{0} marker' : '{0} markers', info.markers.length)]];
+    for (const [txt, cls] of items) { if (!txt) continue; const b = document.createElement(cls ? 'span' : 'b'); if (cls) b.className = cls; b.textContent = txt; el.info.appendChild(b); }
+  }
+  function syncIntro() {
+    const info = state.info; info.introFrames = info.markers.length && info.markers[0] > 0 ? info.markers[0] : 0;
+    el.introRow.hidden = !info.introFrames; if (!info.introFrames) { el.intro.checked = false; info.includeIntro = false; }
+    else el.introText.textContent = T('Incluir el audio anterior al primer marker ({0}) como una región más, con su propia nota.', fmtDur(info.introFrames, info.fmt.rate));
+  }
+  function setMarkers(arr) {
+    if (!state) return;
+    const info = state.info, prev = info.markers, prevIntro = el.intro.checked;
+    info.markers = [...new Set(arr.filter((m) => m >= 0 && m < info.frames))].sort((a, b) => a - b);
+    resetResult();
+    try { syncIntro(); refreshPlan(); }
+    catch (e) { info.markers = prev; syncIntro(); el.intro.checked = prevIntro; info.includeIntro = prevIntro; refreshPlan(); sayErr(e); }
+    renderFacts();
+    el.mkClear.disabled = info.markers.length === 0;
+    el.mkRestore.disabled = state.orig.length === info.markers.length && state.orig.every((v, i) => v === info.markers[i]);
+  }
+  el.mkDetect.addEventListener('click', () => {
+    if (!state) return;
+    const p = { hi: { thrDb: -60, gapMs: 60 }, mid: { thrDb: -50, gapMs: 120 }, lo: { thrDb: -40, gapMs: 250 } }[el.mkSens.value];
+    say('Buscando sonidos…'); el.mkDetect.disabled = true;
+    setTimeout(() => {
+      const m = W2D.detectMarkers(state.info, p).map((v) => v > 0 ? W2D.snapMarker(state.info, v, 3) : 0);
+      el.mkDetect.disabled = false;
+      if (m.length > W2D.MAX_REGIONS) { say('Se encontraron {0} sonidos y el máximo es {1}. Probá con menos sensibilidad.', 'err', m.length, W2D.MAX_REGIONS); return; }
+      setMarkers(m);
+    }, 30);
+  });
+  el.mkEqual.addEventListener('click', () => {
+    if (!state) return;
+    const n = parseInt(el.mkN.value, 10);
+    if (!(n >= 2 && n <= W2D.MAX_REGIONS)) { say('Elegí entre 2 y {0} partes.', 'err', W2D.MAX_REGIONS); return; }
+    setMarkers(W2D.equalMarkers(state.info, n));
+  });
+  function nudge(dir) {
+    if (!state) return;
+    const ms = parseFloat(el.mkMs.value);
+    if (!(ms > 0 && ms <= 2000)) { say('Poné entre 1 y 2000 ms.', 'err'); return; }
+    const info = state.info, d = Math.round(info.fmt.rate * ms / 1000) * dir;
+    if (!info.markers.length) { say('No hay markers para mover.', 'warn'); return; }
+    setMarkers(info.markers.map((m) => Math.max(0, m + d)));
+    say(dir < 0 ? 'Markers movidos {0} ms antes.' : 'Markers movidos {0} ms después.', '', ms);
+  }
+  el.mkBack.addEventListener('click', () => nudge(-1));
+  el.mkFwd.addEventListener('click', () => nudge(1));
+  el.mkClear.addEventListener('click', () => setMarkers([]));
+  el.mkRestore.addEventListener('click', () => { if (state) setMarkers(state.orig.slice()); });
+  el.scope.addEventListener('click', (e) => {
+    if (!state) return;
+    const info = state.info, r = el.scope.getBoundingClientRect(), x = e.clientX - r.left, frame = Math.round(x / r.width * info.frames);
+    const tol = 12 / r.width * info.frames;
+    let near = -1, bd = Infinity; for (const m of info.markers) { const d = Math.abs(m - frame); if (d < bd) { bd = d; near = m; } }
+    if (near >= 0 && bd <= tol) { setMarkers(info.markers.filter((m) => m !== near)); return; }
+    const at = W2D.snapMarker(info, frame, 4);
+    setMarkers(info.markers.length ? info.markers.concat(at) : (at > 0 ? [0, at] : [0]));
+  });
+  /* cualquier formato que el navegador sepa decodificar -> WAV PCM de 24 bit en memoria */
+  async function decodeToWav(buf) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw terr('Este navegador no puede decodificar audio.');
+    let ctx; try { ctx = new AC({ sampleRate: 44100 }); } catch (e) { ctx = new AC(); }
+    let ab;
+    try {
+      ab = await new Promise((ok, no) => { const p = ctx.decodeAudioData(buf.slice(0), ok, no); if (p && p.catch) p.catch(no); });
+    } catch (e) { throw terr('No se pudo leer el archivo como audio. Probá con .wav, .mp3, .ogg, .m4a o .flac.'); }
+    finally { try { ctx.close(); } catch (e) {} }
+    const ch = Math.min(2, ab.numberOfChannels), n = ab.length, rate = ab.sampleRate, out = new ArrayBuffer(44 + n * ch * 3), dv = new DataView(out);
+    const tag = (o, t) => { for (let i = 0; i < 4; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+    tag(0, 'RIFF'); dv.setUint32(4, 36 + n * ch * 3, true); tag(8, 'WAVE'); tag(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * ch * 3, true); dv.setUint16(32, ch * 3, true); dv.setUint16(34, 24, true); tag(36, 'data'); dv.setUint32(40, n * ch * 3, true);
+    const data = []; for (let c = 0; c < ch; c++) data.push(ab.getChannelData(c));
+    let o = 44;
+    for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+      let v = Math.round(Math.max(-1, Math.min(1, data[c][i])) * 8388607); if (v < 0) v += 0x1000000;
+      dv.setUint8(o++, v & 255); dv.setUint8(o++, (v >> 8) & 255); dv.setUint8(o++, (v >> 16) & 255);
+    }
+    return out;
+  }
+  async function readAudio(file) {
+    const buf = await file.arrayBuffer(), h = new Uint8Array(buf, 0, Math.min(12, buf.byteLength));
+    const isWav = h.length >= 12 && String.fromCharCode(h[0], h[1], h[2], h[3]) === 'RIFF' && String.fromCharCode(h[8], h[9], h[10], h[11]) === 'WAVE';
+    if (isWav) { try { return { info: W2D.parseWav(buf), conv: false }; } catch (e) { /* WAV raro (ADPCM, etc.): lo intenta el decodificador */ } }
+    say('Convirtiendo {0} a WAV…', '', file.name);
+    await new Promise((r) => setTimeout(r, 30));
+    return { info: W2D.parseWav(await decodeToWav(buf)), conv: true };
+  }
+  function adopt(info, fileName, conv) {
+    resetResult();
+    state = { info, plan: W2D.plan(info), fileName, conv };
+    state.orig = info.markers.slice(); renderFacts();
+    el.badge.hidden = true;
+    if (!el.pname.value) el.pname.value = W2D.cleanName(fileName);
+    el.intro.checked = false; limitQuality(info.fmt.rate);
+    [el.mkDetect, el.mkEqual, el.mkBack, el.mkFwd].forEach((b) => { b.disabled = false; });
+    el.mk.open = info.markers.length === 0;
+    el.mkClear.disabled = info.markers.length === 0; el.mkRestore.disabled = true;
+    syncIntro(); refreshPlan();
+    el.make.disabled = false;
+  }
+  async function loadFile(file) {
+    resetResult(); state = null; el.make.disabled = true;
+    if (!file) return;
+    say('Leyendo {0}…', '', file.name);
+    try {
+      const { info, conv } = await readAudio(file);
+      adopt(info, file.name, conv);
+    } catch (e) {
+      state = null; el.introRow.hidden = true; [el.mkDetect, el.mkEqual, el.mkClear, el.mkRestore, el.mkBack, el.mkFwd].forEach((b) => { b.disabled = true; }); showDemo(); el.info.hidden = true; el.cap.textContent = T('Así se ve un archivo con 3 markers: cada marker abre una región y cada región queda en una nota.');
+      sayErr(e, 'No se pudo leer el archivo.');
+    }
+  }
+  el.file.addEventListener('change', () => loadFile(el.file.files[0]));
+  ['dragover', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop' && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); }));
+
+  function renderOk() {
+    if (!built) return;
+    const extra = [];
+    if (built.khz) extra.push(fmtKhz(built.khz));
+    if (built.hasLoop) extra.push(built.loops === 0 ? T('ninguna con loop') : T('{0} con loop', built.loops));
+    if (built.hasTrim && built.trimmed) extra.push(T(built.trimmed === 1 ? '{0} recortada' : '{0} recortadas', built.trimmed));
+    el.okline.textContent = built.filename + ' · ' + T(built.regions === 1 ? '{0} región' : '{0} regiones', built.regions) + (extra.length ? ' (' + extra.join(', ') + ')' : '') + ' · ' + fmtSize(built.blob.size);
+  }
+  /* ---------- crear ---------- */
+  el.make.addEventListener('click', () => {
+    if (!state) return;
+    resetResult(); el.make.disabled = true; el.prog.hidden = false; el.prog.value = 0; say('Creando…');
+    setTimeout(async () => {
+      try {
+        const out = await W2D.buildDwp(state.info, el.pname.value, TPL, (p) => { el.prog.value = p; }, Object.assign(currentOpts(), { yield: true }));
+        const blob = new Blob(out.parts, { type: 'application/octet-stream' });
+        const qo = currentOpts();
+        built = { blob, parts: out.parts, filename: out.name + '.dwp', regions: out.regions.length, loops: out.loops, trimmed: out.trimmed, khz: qo.rateDiv > 1 ? state.info.fmt.rate / qo.rateDiv : 0, hasLoop: el.optLoop.checked, hasTrim: el.optTrim.checked };
+        el.prog.hidden = true; renderOk();
+        el.result.hidden = false; setSaveUi(); say('Listo.');
+      } catch (e) { el.prog.hidden = true; sayErr(e, 'No se pudo crear el archivo.'); }
+      el.make.disabled = false;
+    }, 30);
+  });
+
+  /* ---------- guardar ---------- */
+  function setSaveUi() {
+    if (dl) { el.save.textContent = T('Guardar .zip con el .dwp'); el.saveNote.textContent = T('Esta vista previa solo permite guardar archivos comunes: se entrega en un .zip. Descomprimilo y abrí el .dwp en DirectWave.'); }
+    else { el.save.textContent = T('Descargar .dwp'); el.saveNote.textContent = T('Abrilo desde DirectWave (Archivo o Open).'); }
+  }
+  el.save.addEventListener('click', async () => {
+    if (!built) return;
+    if (dl) {
+      try { await dl.save({ filename: built.filename.replace(/\.dwp$/, '') + '.zip', data: new Blob(W2D.zipStore(built.filename, built.parts), { type: 'application/zip' }) }); say('Guardado.'); }
+      catch (e) { say(e && e.code === 'declined' ? 'Cancelaste el guardado.' : 'No se pudo guardar el archivo.', e && e.code === 'declined' ? '' : 'err'); }
+      return;
+    }
+    const url = URL.createObjectURL(built.blob), a = document.createElement('a');
+    a.href = url; a.download = built.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000); say('Descarga iniciada.');
+  });
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then((d) => { dl = d || null; if (built) setSaveUi(); }).catch(() => {}); } catch (e) {}
+
+    /* ---------- generador de escala cromática ---------- */
+  const G = { samples: [], nextId: 1, last: null, running: false, worker: null };
+  const gEl = {}; ['gFile', 'gExample', 'gList', 'gNote', 'gOct', 'gRange', 'gChips', 'gInfo', 'gPitched', 'gClean', 'gLoud', 'gGap', 'gFade', 'gKeep', 'gKeepV', 'gMethod', 'gOrdBox', 'gOrder', 'gReroll', 'gCustom', 'gOrdPrev', 'gGo', 'gProg', 'gMsg', 'gResult', 'gOk', 'gUse', 'gSave', 'gNote2'].forEach((k) => { gEl[k] = $(k); });
+  const G_SR = 48000, G_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  let gLast = ['', '', []];
+  function gSay(es, k) { gLast = [es, k, Array.prototype.slice.call(arguments, 2)]; gEl.gMsg.textContent = es ? T.apply(null, [es].concat(gLast[2])) : ''; gEl.gMsg.className = 'msg' + (k ? ' ' + k : ''); }
+  G_NOTES.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n; gEl.gNote.appendChild(o); });
+  for (let oc = 1; oc <= 7; oc++) { const o = document.createElement('option'); o.value = oc; o.textContent = oc; if (oc === 2) o.selected = true; gEl.gOct.appendChild(o); }
+  const gRange = () => { let v = Math.round(Number(gEl.gRange.value)); if (!isFinite(v)) v = 60; return Math.max(1, Math.min(120, v)); };
+  function gParams() {
+    return { startNote: gEl.gNote.value, startOctave: parseInt(gEl.gOct.value, 10), semitoneRange: gRange(), order: gBuildOrder(gRange(), false), gapSeconds: Math.max(0, Math.min(5, Number(gEl.gGap.value) || 0)),
+      pitched: gEl.gPitched.checked, autoClean: gEl.gClean.checked, matchLoudness: gEl.gLoud.checked, shiftMarkers: false, method: gEl.gMethod.value, keepContour: Math.max(0, Math.min(1, (Number(gEl.gKeep.value) || 0) / 100)), fadeMs: Math.max(0, Math.min(50, Number(gEl.gFade.value) || 0)) };
+  }
+  function gStale() { G.last = null; gEl.gResult.hidden = true; }
+  function gRangeInfo() {
+    const p = gParams(), ti = G_NOTES.indexOf(p.startNote) + p.semitoneRange - 1;
+    gEl.gInfo.textContent = T('{0} a {1} · {2} notas', p.startNote + p.startOctave, G_NOTES[ti % 12] + (p.startOctave + Math.floor(ti / 12)), p.semitoneRange) + (p.semitoneRange > W2D.MAX_REGIONS ? T(' (el convertidor admite hasta {0})', W2D.MAX_REGIONS) : '');
+    for (const c of gEl.gChips.children) c.setAttribute('aria-pressed', String(Number(c.dataset.n) === p.semitoneRange));
+  }
+  const G_CHIPS = [[12, '1 octava'], [24, '2 octavas'], [36, '3 octavas'], [60, '5 octavas']];
+  function gBuildChips() {
+    gEl.gChips.textContent = '';
+    G_CHIPS.forEach(([n, t]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.n = n; b.textContent = T(t) + ' · ' + n;
+      b.addEventListener('click', () => { gEl.gRange.value = n; gChanged(); }); gEl.gChips.appendChild(b);
+    });
+  }
+  gBuildChips();
+  /* orden de los samples */
+  let gRand = [], gRandKey = '';
+  function gShuffled(n, avoid) {
+    const a = []; for (let i = 0; i < n; i++) a.push(i);
+    for (let j = n - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [a[j], a[k]] = [a[k], a[j]]; }
+    if (n > 1 && a[0] === avoid) { const sw = 1 + Math.floor(Math.random() * (n - 1)); [a[0], a[sw]] = [a[sw], a[0]]; }
+    return a;
+  }
+  function gBuildOrder(total, forceNew) {
+    const c = G.samples.length, mode = gEl.gOrder.value, out = []; if (!c) return null;
+    if (mode === 'random') {
+      const key = c + 'x' + total;
+      if (forceNew || gRandKey !== key || gRand.length !== total) { gRand = []; while (gRand.length < total) gRand = gRand.concat(gShuffled(c, gRand.length ? gRand[gRand.length - 1] : -1)); gRand = gRand.slice(0, total); gRandKey = key; }
+      return gRand.slice();
+    }
+    if (mode === 'pingpong') { const seq = []; for (let i = 0; i < c; i++) seq.push(i); for (let i = c - 2; i >= 1; i--) seq.push(i); for (let i = 0; i < total; i++) out.push(seq[i % seq.length]); return out; }
+    if (mode === 'custom') {
+      const nums = (gEl.gCustom.value.match(/\d+/g) || []).map(Number).filter((v) => v >= 1 && v <= c).map((v) => v - 1);
+      if (nums.length) { for (let i = 0; i < total; i++) out.push(nums[i % nums.length]); return out; }
+    }
+    for (let i = 0; i < total; i++) out.push(i % c);
+    return out;
+  }
+  function gOrderUI(forceNew) {
+    const mode = gEl.gOrder.value, c = G.samples.length;
+    gEl.gOrdBox.hidden = c < 2; gEl.gReroll.hidden = mode !== 'random'; gEl.gCustom.hidden = mode !== 'custom';
+    if (c < 2) { gEl.gOrdPrev.textContent = ''; return; }
+    const o = gBuildOrder(gRange(), forceNew), shown = o.slice(0, 24).map((v) => v + 1).join(' · ');
+    const bad = mode === 'custom' && !(gEl.gCustom.value.match(/\d+/g) || []).some((v) => Number(v) >= 1 && Number(v) <= c);
+    gEl.gOrdPrev.textContent = (bad ? T('Escribí números del 1 al {0} separados por comas. Mientras tanto va en orden. ', c) : '') + T('Samples por nota: ') + shown + (o.length > 24 ? ' …' : '');
+  }
+  gEl.gReroll.addEventListener('click', () => { gOrderUI(true); gStale(); });
+  gEl.gKeep.addEventListener('input', () => { gEl.gKeepV.textContent = gEl.gKeep.value; });
+  function gChanged() { gRangeInfo(); gOrderUI(false); gStale(); }
+  ['gNote', 'gOct', 'gRange', 'gPitched', 'gClean', 'gLoud', 'gGap', 'gFade', 'gMethod', 'gKeep', 'gOrder', 'gCustom'].forEach((k) => { gEl[k].addEventListener('input', gChanged); gEl[k].addEventListener('change', gChanged); });
+
+  function gRender() {
+    gEl.gList.textContent = '';
+    for (const s of G.samples) {
+      const li = document.createElement('li'), nm = document.createElement('span'), du = document.createElement('span'), x = document.createElement('button');
+      nm.className = 'nm'; nm.textContent = s.name; du.className = 't'; du.textContent = (s.data.length / G_SR).toFixed(2) + ' s';
+      x.type = 'button'; x.className = 'x secondary'; x.textContent = '×'; x.setAttribute('aria-label', T('Quitar {0}', s.name));
+      x.addEventListener('click', () => { G.samples = G.samples.filter((q) => q.id !== s.id); gStale(); gRender(); });
+      li.append(nm, du, x); gEl.gList.appendChild(li);
+    }
+    gEl.gGo.disabled = G.running || !G.samples.length; gOrderUI(false);
+    if (!G.samples.length && !gEl.gMsg.textContent) gSay('Elegí al menos un sample para empezar.');
+  }
+  async function gDecode(file) {
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC) throw new Error('no decoder');
+    const ab = await new AC(1, 1, G_SR).decodeAudioData(await file.arrayBuffer());
+    const ch = ab.numberOfChannels, n = ab.length, out = new Float32Array(n);
+    for (let c = 0; c < ch; c++) { const d = ab.getChannelData(c); for (let i = 0; i < n; i++) out[i] += d[i] / ch; }
+    return out;
+  }
+  gEl.gFile.addEventListener('change', async () => {
+    const files = Array.from(gEl.gFile.files); gEl.gFile.value = ''; if (!files.length) return;
+    const col = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }); files.sort((a, b) => col.compare(a.name, b.name));
+    gSay('Leyendo samples…'); const bad = [];
+    for (const f of files) { try { G.samples.push({ id: G.nextId++, name: f.name, data: await gDecode(f) }); } catch (e) { bad.push(f.name); } }
+    gStale(); gEl.gMsg.textContent = ''; gRender();
+    if (bad.length) gSay('No se pudo leer: {0}.', 'err', bad.join(', ')); else gSay('');
+  });
+  gEl.gExample.addEventListener('click', () => {
+    const n = Math.floor(0.7 * G_SR), y = new Float32Array(n), f = 196; let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / G_SR, ff = f * (1 + 0.006 * Math.sin(2 * Math.PI * 5.2 * t)); ph += 2 * Math.PI * ff / G_SR; let v = 0;
+      for (let h = 1; h <= 40; h++) { const fh = h * f, env = 1 / h * (1 + 2.2 * Math.exp(-Math.pow((fh - 800) / 300, 2)) + 1.4 * Math.exp(-Math.pow((fh - 1700) / 400, 2))); v += env * Math.sin(h * ph + 0.4 * h); }
+      y[i] = 0.16 * v * Math.min(1, t / 0.02) * Math.exp(-t * 2.4);
+    }
+    G.samples = [{ id: G.nextId++, name: 'ejemplo.wav', data: y }]; gStale(); gSay(''); gRender();
+  });
+
+  const gDspText = $('dsp-src').textContent;
+  const gWorkerSrc = gDspText + "\nself.onmessage=function(e){var d=e.data;var res=ChromDSP.renderChromatic(d.samples,d.opts,function(p){self.postMessage({type:'progress',p:p});});var wav=ChromDSP.writeWav(res.audio,res.sampleRate,res.markers);self.postMessage({type:'done',wav:wav,markers:res.markers,frames:res.audio.length},[wav.buffer]);};";
+  function gRun(opts, onProgress) {
+    const arrays = G.samples.map((s) => s.data.slice());
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const inline = () => setTimeout(() => {
+        try { const D = new Function(gDspText + '; return ChromDSP;')(); const res = D.renderChromatic(arrays, opts, onProgress); resolve({ wav: D.writeWav(res.audio, res.sampleRate, res.markers), markers: res.markers, frames: res.audio.length }); }
+        catch (err) { reject(err); }
+      }, 20);
+      try {
+        if (!G.worker) G.worker = new Worker(URL.createObjectURL(new Blob([gWorkerSrc], { type: 'text/javascript' })));
+        G.worker.onmessage = (e) => { if (e.data.type === 'progress') onProgress(e.data.p); else if (e.data.type === 'done') { done = true; resolve(e.data); } };
+        G.worker.onerror = () => { if (!done) { done = true; G.worker = null; inline(); } };
+        G.worker.postMessage({ samples: arrays, opts });
+      } catch (err) { inline(); }
+    });
+  }
+  function gRenderOk() {
+    if (!G.last) return;
+    gEl.gOk.textContent = T('{0} notas · {1} s · {2}', G.last.n, G.last.secs.toFixed(1), fmtSize(G.last.wav.length));
+    gEl.gNote2.textContent = G.last.n > W2D.MAX_REGIONS ? T('Tiene más notas de las que admite el convertidor ({0}).', W2D.MAX_REGIONS) : '';
+  }
+  gEl.gGo.addEventListener('click', async () => {
+    if (!G.samples.length || G.running) return;
+    const p = gParams(); G.running = true; gStale(); gEl.gGo.disabled = true; gEl.gProg.hidden = false; gEl.gProg.value = 0; gSay('Analizando samples y generando {0} notas…', '', p.semitoneRange);
+    const t0 = Date.now();
+    try {
+      const res = await gRun(p, (f) => { gEl.gProg.value = f; });
+      G.last = { wav: res.wav, name: 'chromatic.wav', n: res.markers.length, secs: res.frames / G_SR };
+      gRenderOk(); gEl.gResult.hidden = false; gSay('Listo en {0} s.', '', ((Date.now() - t0) / 1000).toFixed(1));
+    } catch (e) { gSay('No se pudo generar la escala: {0}', 'err', e && e.message ? e.message : T('error desconocido')); }
+    G.running = false; gEl.gProg.hidden = true; gEl.gGo.disabled = !G.samples.length;
+  });
+  gEl.gUse.addEventListener('click', () => {
+    if (!G.last) return;
+    try {
+      const info = W2D.parseWav(G.last.wav.buffer.slice(G.last.wav.byteOffset, G.last.wav.byteOffset + G.last.wav.byteLength));
+      adopt(info, 'Cromatica.wav', false);
+      if (info.markers.length <= W2D.MAX_REGIONS) say('Escala cargada: {0} markers. Ya podés crear el .dwp más abajo.', '', info.markers.length);
+      el.file.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) { if (e && e.tpl) gSay.apply(null, [e.tpl, 'err'].concat(e.args)); else gSay((e && e.message) || 'No se pudo cargar en el convertidor.', 'err'); }
+  });
+  gEl.gSave.addEventListener('click', async () => {
+    if (!G.last) return;
+    if (dl) {
+      try { await dl.save({ filename: 'chromatic.zip', data: new Blob(W2D.zipStore('chromatic.wav', [G.last.wav]), { type: 'application/zip' }) }); gSay('Guardado.'); }
+      catch (e) { gSay(e && e.code === 'declined' ? 'Cancelaste el guardado.' : 'No se pudo guardar el archivo.', e && e.code === 'declined' ? '' : 'err'); }
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([G.last.wav], { type: 'audio/wav' })), a = document.createElement('a');
+    a.href = url; a.download = 'chromatic.wav'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  });
+  /* al cambiar de idioma se vuelve a escribir todo lo que se arma desde código */
+  window.__gRefresh = () => { gBuildChips(); gRangeInfo(); gOrderUI(false); gRenderOk(); if (gLast[0]) gSay.apply(null, [gLast[0], gLast[1]].concat(gLast[2])); gRender(); };
+  gRangeInfo(); gRender();
+
+  function relang() {
+    const ls = lastSay;
+    applyStatic();
+    if (state) { renderFacts(); syncIntro(); refreshPlan(); }
+    else { showDemo(); el.cap.textContent = T('Así se ve un archivo con 3 markers: cada marker abre una región y cada región queda en una nota.'); updateHint(); updateEstimate(); }
+    renderOk(); if (built) setSaveUi();
+    say.apply(null, [ls[0], ls[1]].concat(ls[2]));
+    if (window.__gRefresh) window.__gRefresh();
+  }
+  L.lang = initialLang(); $('lang').value = L.lang;
+  $('lang').addEventListener('change', () => { L.lang = $('lang').value; try { localStorage.setItem('w2d-lang', L.lang); } catch (e) {} relang(); });
+  relang();
+})();
+</script>
+
+</body>
+</html>
